@@ -76,6 +76,8 @@ export const LabelsEditor = ({
                         label={label}
                         isSelected={isLabelActive(label)}
                         isPinned={isPinned(label.id)}
+                        canDelete={!isAnomalyDetection}
+                        canEditName={!isAnomalyDetection}
                         onSelect={() => toggleLabelOnAnnotations(label)}
                         onDelete={onRequestDeleteLabel}
                         onTogglePin={handleTogglePin}
@@ -84,18 +86,19 @@ export const LabelsEditor = ({
                         validateHotkey={validateHotkey}
                     />
                 ))}
-                {isCreatingLabel ? (
-                    <NewLabelRow
-                        onSave={handleSaveNewLabel}
-                        onCancel={handleCancelNewLabel}
-                        validateName={validateName}
-                        validateHotkey={validateHotkey}
-                    />
-                ) : (
-                    <ActionButton isQuiet onPress={handleAddNewLabel} aria-label='Add new label'>
-                        {isUpdating ? <Loading mode='inline' size='S' /> : <Add />}
-                    </ActionButton>
-                )}
+                {!isAnomalyDetection &&
+                    (isCreatingLabel ? (
+                        <NewLabelRow
+                            onSave={handleSaveNewLabel}
+                            onCancel={handleCancelNewLabel}
+                            validateName={validateName}
+                            validateHotkey={validateHotkey}
+                        />
+                    ) : (
+                        <ActionButton isQuiet onPress={handleAddNewLabel} aria-label='Add new label'>
+                            {isUpdating ? <Loading mode='inline' size='S' /> : <Add />}
+                        </ActionButton>
+                    ))}
             </Flex>
         </View>
     );

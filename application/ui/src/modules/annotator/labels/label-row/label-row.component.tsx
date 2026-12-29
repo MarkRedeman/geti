@@ -22,6 +22,8 @@ export type LabelRowProps = {
     label: Label;
     isSelected: boolean;
     isPinned: boolean;
+    canDelete?: boolean;
+    canEditName?: boolean;
     onSelect: () => void;
     onDelete: (label: Label) => void;
     onTogglePin: (label: Label) => void;
@@ -38,6 +40,8 @@ export const LabelRow = ({
     label,
     isSelected,
     isPinned,
+    canDelete = true,
+    canEditName = true,
     onSelect,
     onDelete,
     onTogglePin,
@@ -60,7 +64,7 @@ export const LabelRow = ({
 
     const handleUpdateName = () => {
         const isNameUnchanged = name.trim() === label.name;
-        if (hasValidationErrors || isNameUnchanged) return;
+        if (!canEditName || hasValidationErrors || isNameUnchanged) return;
 
         onUpdate(label.id, { name: name.trim(), color, hotkey: trimmedHotkey });
     };
@@ -102,6 +106,7 @@ export const LabelRow = ({
                     value={name}
                     aria-label={'Label name'}
                     placeholder={t('labels.editor.namePlaceholder')}
+                    isReadOnly={!canEditName}
                     onChange={setName}
                     onBlur={handleUpdateName}
                     onKeyDown={onEnter(handleUpdateName)}
@@ -131,14 +136,16 @@ export const LabelRow = ({
                 <Tooltip>{isPinned ? t('labels.editor.unpin') : t('labels.editor.pin')}</Tooltip>
             </TooltipTrigger>
 
-            <ActionButton
-                aria-label={`Delete ${label.name} label`}
-                isQuiet
-                UNSAFE_className={classes.deleteButton}
-                onPress={() => onDelete(label)}
-            >
-                <Delete />
-            </ActionButton>
+            {canDelete && (
+                <ActionButton
+                    aria-label={`Delete ${label.name} label`}
+                    isQuiet
+                    UNSAFE_className={classes.deleteButton}
+                    onPress={() => onDelete(label)}
+                >
+                    <Delete />
+                </ActionButton>
+            )}
         </Grid>
     );
 };

@@ -84,7 +84,7 @@ describe('ImportLabelMapping', () => {
         expect(await screen.findByText('label-c')).toBeVisible();
     });
 
-    it('hides dataset labels and submits default Normal/Anomaly labels for anomaly projects', async () => {
+    it('hides dataset labels and preserves accepted anomaly label names for anomaly projects', async () => {
         const user = userEvent.setup();
         let capturedBody: Record<string, unknown> | undefined;
 
@@ -99,7 +99,7 @@ describe('ImportLabelMapping', () => {
             })
         );
 
-        renderApp('staged-dataset-123', ['Good', 'Defect'], { withSubmitButton: true });
+        renderApp('staged-dataset-123', ['Defect', 'Good'], { withSubmitButton: true });
 
         expect(await screen.findByRole('checkbox', { name: 'include unannotated' })).toBeChecked();
         expect(screen.queryByLabelText('Dataset labels')).not.toBeInTheDocument();
@@ -114,7 +114,7 @@ describe('ImportLabelMapping', () => {
             staged_dataset_id: 'staged-dataset-123',
             parameters: {
                 project: { name: 'Anomaly Project', task_type: 'anomaly_detection' },
-                filters: { labels: ['Normal', 'Anomaly'], include_unannotated: true },
+                filters: { labels: ['Good', 'Defect'], include_unannotated: true },
             },
         });
     });

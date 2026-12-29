@@ -8,6 +8,7 @@ import { useProject } from 'hooks/api/project.hook';
 import { useProjectIdentifier } from 'hooks/use-project-identifier.hook';
 import { isEmpty } from 'lodash-es';
 
+import { isAnomalyLabelName } from '../../../shared/anomaly';
 import { convertHotkeyToOSFormat, TASK_HOTKEYS } from '../../../shared/hotkeys-definition';
 import { EMPTY_LABEL_ID, filterOutEmptyLabels } from '../../../shared/labels';
 import type { Annotation } from '../../../shared/types';
@@ -91,17 +92,26 @@ export const useLabels = ({
 
     const toggleAnomalyLabel = (label: Label) => {
         const fullImageAnnotation = annotations.find((annotation) => annotation.shape.type === 'full_image');
+        const polygonAnnotationIds = annotations
+            .filter((annotation) => annotation.shape.type !== 'full_image')
+            .map((annotation) => annotation.id);
+        const isAnomalyLabel = isAnomalyLabelName(label.name);
 
         if (fullImageAnnotation === undefined) {
             addAnnotations([{ type: 'full_image' }], [{ id: label.id }]);
+            if (!isAnomalyLabel && polygonAnnotationIds.length > 0) {
+                deleteAnnotations(polygonAnnotationIds);
+            }
             return;
         }
 
         if (fullImageAnnotation.labels.some((annotationLabel) => annotationLabel.id === label.id)) {
-            deleteAnnotations([fullImageAnnotation.id]);
             return;
         }
 
+        if (!isAnomalyLabel && polygonAnnotationIds.length > 0) {
+            deleteAnnotations(polygonAnnotationIds);
+        }
         updateAnnotations([{ ...fullImageAnnotation, labels: [{ id: label.id }] }]);
     };
 

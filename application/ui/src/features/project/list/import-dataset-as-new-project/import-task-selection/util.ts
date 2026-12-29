@@ -3,14 +3,22 @@
 
 import type { AnnotationType, TaskType } from '@/api/types';
 
+import { isAnomalyCompatibleLabels } from '../../../../../shared/anomaly';
+
 export const TASK_SELECTION_FORM_ID = 'task-selection-form';
 
-export const getAllowedTaskTypes = (annotationType: AnnotationType | undefined, isGetiFormat = false): TaskType[] => {
+export const getAllowedTaskTypes = (
+    annotationType: AnnotationType | undefined,
+    isGetiFormat = false,
+    labels: string[] = []
+): TaskType[] => {
+    const canUseAnomalyDetection = isGetiFormat && isAnomalyCompatibleLabels(labels);
+
     if (annotationType === 'label') {
-        return isGetiFormat ? ['classification', 'anomaly_detection'] : ['classification'];
+        return canUseAnomalyDetection ? ['classification', 'anomaly_detection'] : ['classification'];
     }
 
-    return isGetiFormat
+    return canUseAnomalyDetection
         ? ['classification', 'detection', 'instance_segmentation', 'anomaly_detection']
         : ['classification', 'detection', 'instance_segmentation'];
 };

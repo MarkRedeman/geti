@@ -40,6 +40,32 @@ describe('LabelRow', () => {
     describe('handleUpdateName', () => {
         const label = getMockedLabel({ id: 'label-1', name: 'old name', color: '#ffff00', hotkey: 'a' });
 
+        it('does not allow editing the name when canEditName is false', async () => {
+            const onUpdate = rs.fn();
+
+            render(
+                <LabelRow
+                    label={label}
+                    isSelected={false}
+                    isPinned={false}
+                    canEditName={false}
+                    onSelect={rs.fn()}
+                    onDelete={rs.fn()}
+                    onTogglePin={rs.fn()}
+                    onUpdate={onUpdate}
+                    validateName={rs.fn(() => undefined)}
+                    validateHotkey={rs.fn(() => undefined)}
+                />
+            );
+
+            const input = screen.getByLabelText(/Label name/i);
+            expect(input).toHaveAttribute('readonly');
+            await userEvent.type(input, 'new name{Enter}');
+            await userEvent.tab();
+
+            expect(onUpdate).not.toHaveBeenCalled();
+        });
+
         it('calls onUpdate with trimmed name on blur', async () => {
             const onUpdate = rs.fn();
 

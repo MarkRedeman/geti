@@ -12,7 +12,7 @@ import { useStagedDataset } from 'hooks/api/staged-dataset.hook';
 import { useImportDatasetAsNewProject } from 'hooks/storage/use-import-dataset-as-new-project.hook';
 import { isNil, isString } from 'lodash-es';
 
-import { ANOMALY_LABEL_NAMES } from '../../../../../shared/anomaly';
+import { resolveAnomalyLabelNames } from '../../../../../shared/anomaly';
 import { useImportDatasetDialog } from '../../../providers/import-dataset-dialog-provider.component';
 import { LABEL_MAPPING_FORM_ID } from './util';
 
@@ -27,17 +27,18 @@ const initialFormState: FormValues = {
     labels: [],
 };
 
-const useFormConfig = (stagedDatasetId: string) => {
+const useFormConfig = (stagedDatasetId: string, datasetLabels: string[]) => {
     const { datasetImportDialogState } = useImportDatasetDialog();
     const { getImportEntry, updateImportEntry } = useImportDatasetAsNewProject();
     const importEntry = getImportEntry(stagedDatasetId);
     const importDatasetJobMutation = useSubmitJob();
 
     const isAnomalyDetection = importEntry?.project?.task_type === 'anomaly_detection';
+    const anomalyLabels = [...resolveAnomalyLabelNames(datasetLabels)];
 
     return useActionState<FormValues, FormData>(async (_prevState, formData) => {
         const filters = {
-            labels: isAnomalyDetection ? [...ANOMALY_LABEL_NAMES] : formData.getAll('labels').filter(isString),
+            labels: isAnomalyDetection ? anomalyLabels : formData.getAll('labels').filter(isString),
             include_unannotated: formData.get('include_unannotated') === 'on',
         };
 
@@ -73,10 +74,9 @@ export const ImportLabelMapping = ({ stagedDatasetId }: LabelMappingProps) => {
     const { getImportEntry } = useImportDatasetAsNewProject();
     const importEntry = getImportEntry(stagedDatasetId);
     const isAnomalyDetection = importEntry?.project?.task_type === 'anomaly_detection';
-
-    const [formState, submitAction] = useFormConfig(stagedDatasetId);
-
     const datasetLabels = stagedDataset?.metadata?.labels ?? [];
+
+    const [formState, submitAction] = useFormConfig(stagedDatasetId, datasetLabels);
 
     const totalImages = stagedDataset?.metadata?.num_images ?? 0;
     const totalAnnotatedImages = stagedDataset?.metadata?.num_annotated_images ?? 0;

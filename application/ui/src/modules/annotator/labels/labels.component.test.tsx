@@ -226,7 +226,7 @@ describe('Labels', () => {
             expect(mockAddAnnotations).not.toHaveBeenCalled();
         });
 
-        it('removes the full_image annotation when clicking its active label', async () => {
+        it('keeps the full_image label when clicking its active label', async () => {
             const user = userEvent.setup();
             mockAnnotations.current = [
                 { id: 'full-image-1', labels: [{ id: 'label-1' }], shape: { type: 'full_image' } },
@@ -238,7 +238,7 @@ describe('Labels', () => {
             const normalButton = await screen.findByRole('button', { name: 'Label Person' });
             await user.click(normalButton);
 
-            expect(mockDeleteAnnotations).toHaveBeenCalledWith(['full-image-1']);
+            expect(mockDeleteAnnotations).not.toHaveBeenCalled();
             expect(mockUpdateAnnotations).not.toHaveBeenCalled();
         });
 

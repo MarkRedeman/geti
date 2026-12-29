@@ -304,10 +304,10 @@ describe('getPerformanceColumnLabel', () => {
         expect(getPerformanceColumnLabel([modelWithoutMetric], null, t)).toBe('mAP');
     });
 
-    it('returns "image_auroc" for anomaly_detection task when models have no testing metrics', () => {
+    it('returns "Image AUROC" for anomaly_detection task when models have no testing metrics', () => {
         const modelWithoutMetric = getMockedModel({ variants: [] });
 
-        expect(getPerformanceColumnLabel([modelWithoutMetric], 'anomaly_detection', t)).toBe('image_auroc');
+        expect(getPerformanceColumnLabel([modelWithoutMetric], 'anomaly_detection', t)).toBe('Image AUROC');
     });
 
     it('returns undefined model metric name over default task type metric', () => {

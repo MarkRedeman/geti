@@ -28,6 +28,11 @@ const METRIC_LABEL_KEYS = {
     Precision: 'models.performance.metrics.precision',
     Recall: 'models.performance.metrics.recall',
     'F-measure': 'models.performance.metrics.fMeasure',
+    image_accuracy: 'models.performance.metrics.accuracy',
+    image_auroc: 'models.training.architectures.metrics.imageAuroc',
+    image_f1: 'models.training.architectures.metrics.imageF1',
+    pixel_auroc: 'models.training.architectures.metrics.pixelAuroc',
+    pixel_f1: 'models.training.architectures.metrics.pixelF1',
 } as const satisfies Partial<Record<Metric['name'], string>>;
 
 const isTranslatableMetric = (name: string): name is keyof typeof METRIC_LABEL_KEYS =>

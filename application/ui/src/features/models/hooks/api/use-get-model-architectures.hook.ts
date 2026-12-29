@@ -11,6 +11,11 @@ import type {
 import { usePrefetchQuery, useSuspenseQuery } from '@tanstack/react-query';
 import { useProject } from 'hooks/api/project.hook';
 
+import { isAnomalyCompatibleLabels } from '../../../../shared/anomaly';
+
+const isAnomalibClassificationArchitecture = (architectureId: string): boolean =>
+    architectureId.startsWith('image-classification-anomalib-');
+
 const getModelArchitectures = (
     modelArchitectures: ModelArchitecture[],
     recommendedModelArchitectures: RecommendedModelArchitectures | null
@@ -58,7 +63,13 @@ export const useGetTaskModelArchitectures = () => {
 
     const { data } = useSuspenseQuery(getTaskModelArchitecturesQueryOptions(projectData.task.task_type));
 
-    const modelArchitectures = getModelArchitectures(data.model_architectures, data.top_picks);
+    const isCompatibleAnomalyClassification = isAnomalyCompatibleLabels(
+        (projectData.task.labels ?? []).map((label) => label.name)
+    );
+    const compatibleArchitectures = data.model_architectures.filter(
+        (architecture) => !isAnomalibClassificationArchitecture(architecture.id) || isCompatibleAnomalyClassification
+    );
+    const modelArchitectures = getModelArchitectures(compatibleArchitectures, data.top_picks);
 
     return {
         modelArchitectures,

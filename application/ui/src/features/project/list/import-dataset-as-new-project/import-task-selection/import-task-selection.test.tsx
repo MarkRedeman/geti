@@ -45,10 +45,12 @@ describe('ImportTaskSelection', () => {
         format = 'geti',
         taskType,
         annotationType,
+        labels = ['Normal', 'Anomaly'],
     }: {
         format: DatasetFormat;
         taskType?: TaskType;
         annotationType: AnnotationType;
+        labels?: string[];
     }) => {
         getImportEntrySpy.mockReturnValue({
             step: 'taskTypeSelection',
@@ -63,7 +65,7 @@ describe('ImportTaskSelection', () => {
                     format,
                     size: 123,
                     metadata: {
-                        labels: [],
+                        labels,
                         num_images: 10,
                         num_frames: 8,
                         num_annotations: 0,
@@ -125,6 +127,17 @@ describe('ImportTaskSelection', () => {
         expect(within(container).getByText('Anomaly detection')).toBeVisible();
         expect(within(container).queryByText('Object detection')).not.toBeInTheDocument();
         expect(within(container).queryByText('Instance segmentation')).not.toBeInTheDocument();
+    });
+
+    it('does not offer anomaly detection for GETI datasets without compatible anomaly labels', async () => {
+        renderApp({ format: 'geti', taskType: 'classification', annotationType: 'label', labels: ['cat', 'dog'] });
+
+        const listButton = await screen.findByRole('button', { name: /Task type/i });
+        await userEvent.click(listButton);
+        const container = await screen.findByRole('listbox');
+
+        expect(within(container).getByText('Classification (Recommended)')).toBeVisible();
+        expect(within(container).queryByText('Anomaly detection')).not.toBeInTheDocument();
     });
 
     it('does not offer anomaly detection for non-geti format', async () => {
