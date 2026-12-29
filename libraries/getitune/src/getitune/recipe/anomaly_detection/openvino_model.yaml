@@ -1,0 +1,38 @@
+# OpenVINO inference data configuration for the anomaly detection task.
+callback_monitor: val/image_auroc
+
+data: ../_base_/data/anomaly_detection.yaml
+
+overrides:
+  reset:
+    - data.train_subset.augmentations_cpu
+    - data.train_subset.augmentations_gpu
+    - data.val_subset.augmentations_cpu
+    - data.test_subset.augmentations_cpu
+    - data.val_subset.augmentations_gpu
+    - data.test_subset.augmentations_gpu
+
+  data:
+    task: ANOMALY_DETECTION
+    train_subset:
+      augmentations_cpu:
+        - class_path: getitune.data.augmentation.transforms.Resize
+          init_args:
+            size: $(input_size)
+            keep_aspect_ratio: false
+      augmentations_gpu: []
+    val_subset:
+      augmentations_cpu:
+        - class_path: getitune.data.augmentation.transforms.Resize
+          init_args:
+            size: $(input_size)
+            keep_aspect_ratio: false
+      augmentations_gpu: []
+    test_subset:
+      batch_size: 128
+      augmentations_cpu:
+        - class_path: getitune.data.augmentation.transforms.Resize
+          init_args:
+            size: $(input_size)
+            keep_aspect_ratio: false
+      augmentations_gpu: []

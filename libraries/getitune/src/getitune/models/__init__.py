@@ -4,6 +4,7 @@
 """Reimport models from differnt backends for user frendly imports."""
 
 from getitune.backend.anomalib.models import (
+    AnomalibAnomalyDetectionModel,
     AnomalibClassificationModel,
     AnomalibModel,
 )
@@ -76,6 +77,7 @@ __all__ = [
     "RTDETR",
     "SSD",
     "YOLOX",
+    "AnomalibAnomalyDetectionModel",
     "AnomalibClassificationModel",
     "AnomalibModel",
     "DEIMDFine",

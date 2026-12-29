@@ -167,6 +167,13 @@ class AutoConfigurator:
                 msg = "Either config_path or task must be provided."
                 raise ValueError(msg)
             config_path = DEFAULT_CONFIG_PER_TASK[task]
+            if task == TaskType.ANOMALY_DETECTION:
+                # Anomaly recipes target the non-Lightning Anomalib backend, so load
+                # their data/training sections directly instead of validating the
+                # model through the Lightning CLI parser.
+                from getitune.backend.anomalib.tools.utils import load_recipe
+
+                return load_recipe(Path(config_path))
 
         return get_configuration(config_path)
 

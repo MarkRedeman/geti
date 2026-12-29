@@ -200,6 +200,12 @@ class AnomalibAnomalyDetection(AnomalyDetection):
     ) -> None:
         super().__init__(inference_adapter, configuration, preload=preload)
 
+    @classmethod
+    def parameters(cls) -> dict[str, Any]:
+        parameters = super().parameters()
+        parameters.update(ParameterRegistry.CONFIDENCE_THRESHOLD)
+        return parameters
+
     def _resolve_labels(self) -> tuple[list[str], int, int]:
         """Return labels and indices for ``(normal_id, anomaly_id)``."""
         labels = list(self.params.labels or [])
