@@ -36,6 +36,18 @@ def test_materialize_detection_dataset(tmp_path: Path) -> None:
     assert 0 <= float(parts[2]) <= 1
 
 
+def test_materialize_instance_segmentation_dataset(tmp_path: Path) -> None:
+    recipe = RECIPE_DIR / "instance_segmentation" / "libreyolo26_n_seg.yaml"
+    configurator = Configurator(data=ASSETS / "instance_segmentation_coco", model=recipe, task="INSTANCE_SEGMENTATION")
+    datamodule = configurator.build_datamodule()
+    data_yaml = materialize_dataset(datamodule, datamodule.task, tmp_path / "seg")
+    assert data_yaml.is_file()
+    labels = list((tmp_path / "seg" / "labels" / "train").glob("*.txt"))
+    assert labels
+    polygon_rows = [line for p in labels for line in p.read_text().splitlines() if len(line.split()) > 5]
+    assert polygon_rows
+
+
 def test_materialize_classification_dataset(tmp_path: Path) -> None:
     recipe = RECIPE_DIR / "classification" / "multi_class_cls" / "libreyolo26_n_cls.yaml"
     configurator = Configurator(data=ASSETS / "classification_cifar10", model=recipe, task="MULTI_CLASS_CLS")

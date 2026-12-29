@@ -8,6 +8,6 @@ LibreYOLO model families (LibreYOLO26, YOLOv9, and compatible trainable
 families) through getitune's unified engine interface.
 """
 
-from .models import LibreYOLOClassificationModel, LibreYOLODetectionModel, LibreYOLOModel
+from .models import LibreYOLOClassificationModel, LibreYOLODetectionModel, LibreYOLOInstSegModel, LibreYOLOModel
 
-__all__ = ["LibreYOLOClassificationModel", "LibreYOLODetectionModel", "LibreYOLOModel"]
+__all__ = ["LibreYOLOClassificationModel", "LibreYOLODetectionModel", "LibreYOLOInstSegModel", "LibreYOLOModel"]

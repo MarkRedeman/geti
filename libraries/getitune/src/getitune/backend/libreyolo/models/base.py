@@ -303,6 +303,9 @@ class LibreYOLOModel:
             "libreyolo_family": str(family),
             "libreyolo_task": str(getattr(model, "task", self.libreyolo_task)),
         }
+        size = getattr(model, "size", None)
+        if size is not None:
+            meta["libreyolo_size"] = str(size)
         for attr in ("crop_pct", "interpolation", "num_keypoints", "keypoint_dim"):
             value = getattr(model, attr, None)
             if value is not None:

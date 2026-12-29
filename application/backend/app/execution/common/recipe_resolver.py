@@ -500,6 +500,31 @@ class RecipeResolver:
             "status": ModelStatus.ACTIVE,
             "default": False,
         },
+        "instance-segmentation-libreyolo26-n": {
+            "recipe_path": "instance_segmentation/libreyolo26_n_seg.yaml",
+            "status": ModelStatus.ACTIVE,
+            "default": False,
+        },
+        "instance-segmentation-libreyolo26-s": {
+            "recipe_path": "instance_segmentation/libreyolo26_s_seg.yaml",
+            "status": ModelStatus.ACTIVE,
+            "default": False,
+        },
+        "instance-segmentation-libreyolo26-m": {
+            "recipe_path": "instance_segmentation/libreyolo26_m_seg.yaml",
+            "status": ModelStatus.ACTIVE,
+            "default": False,
+        },
+        "instance-segmentation-libreyolo26-l": {
+            "recipe_path": "instance_segmentation/libreyolo26_l_seg.yaml",
+            "status": ModelStatus.ACTIVE,
+            "default": False,
+        },
+        "instance-segmentation-libreyolo26-xl": {
+            "recipe_path": "instance_segmentation/libreyolo26_xl_seg.yaml",
+            "status": ModelStatus.ACTIVE,
+            "default": False,
+        },
         "instance-segmentation-yolo11-n": {
             "recipe_path": "instance_segmentation/yolo11_n_seg.yaml",
             "status": ModelStatus.ACTIVE,

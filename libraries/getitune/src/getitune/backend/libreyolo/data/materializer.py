@@ -82,10 +82,11 @@ def materialize_dataset(
     output_dir = Path(output_dir)
     if task_value == TaskType.DETECTION.value:
         return _materialize_detection(datamodule, output_dir)
+    if task_value == TaskType.INSTANCE_SEGMENTATION.value:
+        return _materialize_detection(datamodule, output_dir, instance_masks=True)
     if task_value == TaskType.MULTI_CLASS_CLS.value:
         return _materialize_classification(datamodule, output_dir)
     if task_value in (
-        TaskType.INSTANCE_SEGMENTATION.value,
         TaskType.KEYPOINT_DETECTION.value,
         TaskType.SEMANTIC_SEGMENTATION.value,
     ):
@@ -98,7 +99,26 @@ def materialize_dataset(
     raise ValueError(msg)
 
 
-def _materialize_detection(datamodule: DataModule, output_dir: Path) -> Path:
+def _mask_polygon_rows(mask: np.ndarray, class_id: int, height: int, width: int) -> list[str]:
+    """Convert one dense instance mask into normalized YOLO segmentation rows."""
+    import cv2
+
+    contours, _ = cv2.findContours((mask > 0).astype(np.uint8), cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_SIMPLE)
+    rows: list[str] = []
+    for contour in contours:
+        points = contour.reshape(-1, 2)
+        if len(points) < 3:
+            continue
+        coords = []
+        for x, y in points:
+            coords.append(f"{max(0.0, min(1.0, float(x) / width)):.6f}")
+            coords.append(f"{max(0.0, min(1.0, float(y) / height)):.6f}")
+        if len(coords) >= 6:
+            rows.append(f"{class_id} " + " ".join(coords))
+    return rows
+
+
+def _materialize_detection(datamodule: DataModule, output_dir: Path, *, instance_masks: bool = False) -> Path:
     names = list(datamodule.label_info.label_names)
     names_map = dict(enumerate(names))
     num_classes = len(names)
@@ -126,16 +146,31 @@ def _materialize_detection(datamodule: DataModule, output_dir: Path) -> Path:
 
             boxes = getattr(item, "bboxes", None)
             labels = getattr(item, "label", None)
+            masks = getattr(item, "masks", None) if instance_masks else None
             lines: list[str] = []
-            if boxes is not None and labels is not None:
-                boxes_arr = boxes.detach().cpu().numpy() if isinstance(boxes, torch.Tensor) else np.asarray(boxes)
+            if labels is not None:
                 labels_arr = labels.detach().cpu().numpy() if isinstance(labels, torch.Tensor) else np.asarray(labels)
-                boxes_arr = np.asarray(boxes_arr, dtype=np.float32).reshape(-1, 4)
                 labels_arr = np.asarray(labels_arr).reshape(-1)
-                for box, label in zip(boxes_arr, labels_arr):
+                boxes_arr = None
+                if boxes is not None:
+                    boxes_arr = boxes.detach().cpu().numpy() if isinstance(boxes, torch.Tensor) else np.asarray(boxes)
+                    boxes_arr = np.asarray(boxes_arr, dtype=np.float32).reshape(-1, 4)
+                masks_arr = None
+                if masks is not None:
+                    masks_arr = masks.detach().cpu().numpy() if isinstance(masks, torch.Tensor) else np.asarray(masks)
+                    masks_arr = np.asarray(masks_arr, dtype=np.uint8)
+                for label_index, label in enumerate(labels_arr):
                     class_id = int(label)
                     if class_id < 0 or class_id >= num_classes:
                         continue
+                    if masks_arr is not None and label_index < len(masks_arr):
+                        mask_rows = _mask_polygon_rows(masks_arr[label_index], class_id, height, width)
+                        if mask_rows:
+                            lines.extend(mask_rows)
+                            continue
+                    if boxes_arr is None or label_index >= len(boxes_arr):
+                        continue
+                    box = boxes_arr[label_index]
                     x1, y1, x2, y2 = (float(box[0]), float(box[1]), float(box[2]), float(box[3]))
                     x1, x2 = sorted((max(0.0, min(width, x1)), max(0.0, min(width, x2))))
                     y1, y2 = sorted((max(0.0, min(height, y1)), max(0.0, min(height, y2))))

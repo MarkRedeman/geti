@@ -9,6 +9,7 @@ import pytest
 from getitune.backend.libreyolo.models import (
     LibreYOLOClassificationModel,
     LibreYOLODetectionModel,
+    LibreYOLOInstSegModel,
 )
 from getitune.types.export import ExportFormat, TaskLevelExportParameters
 from getitune.types.label import LabelInfo
@@ -42,6 +43,32 @@ def test_detection_wrapper_metadata_and_export_parameters(libro_checkpoint: Path
     assert params.nms_execute is True
     assert params.iou_threshold == 0.5
     assert params.nms_max_predictions == 300
+
+
+def test_instance_segmentation_wrapper_metadata_and_export(tmp_path: Path) -> None:
+    from libreyolo import LibreYOLO26
+
+    scratch = LibreYOLO26._from_scratch(size="n", nb_classes=2, task="segment", device="cpu")
+    scratch.names = {0: "cat", 1: "dog"}
+    ckpt = tmp_path / "LibreYOLO26n-seg.pt"
+    scratch.save(str(ckpt))
+
+    model = LibreYOLOInstSegModel(str(ckpt), _label_info(), pretrained=False, imgsz=640)
+    assert model.task_type == "instance_segmentation"
+    assert model.model_type == "LibreYOLOInstanceSegmentation"
+    assert model.libre_metadata["libreyolo_task"] == "segment"
+    assert model.libre_metadata["libreyolo_size"] == "n"
+    params = model._export_parameters
+    assert params.task_type == "instance_segmentation"
+    assert params.nms_execute is True
+
+    onnx_path = model.export(tmp_path, "exported_model", ExportFormat.ONNX, Precision.FP32)
+    import onnx
+
+    meta = {prop.key: prop.value for prop in onnx.load(str(onnx_path)).metadata_props}
+    assert meta["model_info model_type"] == "LibreYOLOInstanceSegmentation"
+    assert meta["model_info task_type"] == "instance_segmentation"
+    assert meta["model_info libreyolo_size"] == "n"
 
 
 def test_classification_wrapper_metadata() -> None:

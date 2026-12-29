@@ -12,7 +12,7 @@ LibreYOLO code is MIT-licensed. Model weights carry their own licenses; LibreYOL
 | -------------------------- | --------------------------------------------------- | ------ |
 | Detection                  | Object detection with bounding boxes                | Supported |
 | Multi-class Classification | Single-label image classification                   | Supported |
-| Instance Segmentation      | Instance segmentation with masks and bounding boxes | Planned |
+| Instance Segmentation      | Instance segmentation with masks and bounding boxes | Supported |
 | Keypoint Detection         | Pose / keypoint detection                           | Planned |
 | Semantic Segmentation      | Dense pixel-wise classification                     | Planned |
 
@@ -25,6 +25,11 @@ LibreYOLO code is MIT-licensed. Model weights carry their own licenses; LibreYOL
 | [LibreYOLO26-M](./../../recipe/detection/libreyolo26_m.yaml)                              | Detection                  | `LibreYOLO26m` |
 | [LibreYOLO26-L](./../../recipe/detection/libreyolo26_l.yaml)                              | Detection                  | `LibreYOLO26l` |
 | [LibreYOLO26-XL](./../../recipe/detection/libreyolo26_xl.yaml)                            | Detection                  | `LibreYOLO26xl` |
+| [LibreYOLO26-N Seg](./../../recipe/instance_segmentation/libreyolo26_n_seg.yaml) | Instance Segmentation      | `LibreYOLO26n-seg` |
+| [LibreYOLO26-S Seg](./../../recipe/instance_segmentation/libreyolo26_s_seg.yaml) | Instance Segmentation      | `LibreYOLO26s-seg` |
+| [LibreYOLO26-M Seg](./../../recipe/instance_segmentation/libreyolo26_m_seg.yaml) | Instance Segmentation      | `LibreYOLO26m-seg` |
+| [LibreYOLO26-L Seg](./../../recipe/instance_segmentation/libreyolo26_l_seg.yaml) | Instance Segmentation      | `LibreYOLO26l-seg` |
+| [LibreYOLO26-XL Seg](./../../recipe/instance_segmentation/libreyolo26_xl_seg.yaml) | Instance Segmentation      | `LibreYOLO26xl-seg` |
 | [LibreYOLO26-N Cls](./../../recipe/classification/multi_class_cls/libreyolo26_n_cls.yaml) | Multi-class Classification | `LibreYOLO26n-cls` |
 | [LibreYOLO26-S Cls](./../../recipe/classification/multi_class_cls/libreyolo26_s_cls.yaml) | Multi-class Classification | `LibreYOLO26s-cls` |
 | [LibreYOLO26-M Cls](./../../recipe/classification/multi_class_cls/libreyolo26_m_cls.yaml) | Multi-class Classification | `LibreYOLO26m-cls` |

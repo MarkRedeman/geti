@@ -51,11 +51,13 @@ try:
     from getitune.backend.libreyolo.models import (
         LibreYOLOClassificationModel,
         LibreYOLODetectionModel,
+        LibreYOLOInstSegModel,
         LibreYOLOModel,
     )
 except ImportError:
     LibreYOLOClassificationModel = None  # type: ignore[assignment]
     LibreYOLODetectionModel = None  # type: ignore[assignment]
+    LibreYOLOInstSegModel = None  # type: ignore[assignment]
     LibreYOLOModel = None  # type: ignore[assignment]
 
 try:
@@ -116,7 +118,9 @@ __all__ = [
 ]
 
 if LibreYOLOModel is not None:
-    __all__.extend(["LibreYOLOClassificationModel", "LibreYOLODetectionModel", "LibreYOLOModel"])
+    __all__.extend(
+        ["LibreYOLOClassificationModel", "LibreYOLODetectionModel", "LibreYOLOInstSegModel", "LibreYOLOModel"]
+    )
 
 if UltralyticsDetectionModel is not None:
     __all__.extend(

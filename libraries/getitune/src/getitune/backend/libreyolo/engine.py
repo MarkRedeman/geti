@@ -63,6 +63,7 @@ class _TaskPrediction:
     scores: torch.Tensor | None = None
     labels: torch.Tensor | None = None
     probs: torch.Tensor | None = None
+    masks: torch.Tensor | None = None
 
 
 class LibreYOLOEngine(Engine):
@@ -390,7 +391,7 @@ class LibreYOLOEngine(Engine):
                     logits = logits[0]
                 probs = torch.softmax(logits.float(), dim=-1).cpu()
                 return [_TaskPrediction(probs=probs[i]) for i in range(probs.shape[0])]
-            if self._model.task_type != "detection":
+            if self._model.task_type not in ("detection", "instance_segmentation"):
                 msg = f"LibreYOLOEngine inference for task '{self._model.task_type}' is not implemented yet."
                 raise NotImplementedError(msg)
             outputs = inner(images)
@@ -411,11 +412,15 @@ class LibreYOLOEngine(Engine):
                     input_size=self._model.imgsz,
                     max_det=300,
                 )
+                masks = None
+                if self._model.task_type == "instance_segmentation" and "masks" in decoded:
+                    masks = torch.as_tensor(decoded["masks"], dtype=torch.bool)
                 results.append(
                     _TaskPrediction(
                         boxes=torch.as_tensor(decoded["boxes"], dtype=torch.float32),
                         scores=torch.as_tensor(decoded["scores"], dtype=torch.float32),
                         labels=torch.as_tensor(decoded["classes"], dtype=torch.long),
+                        masks=masks,
                     )
                 )
             return results
@@ -513,6 +518,41 @@ class LibreYOLOEngine(Engine):
                         tgt["labels"] = batch.labels[i].to(device).long()
                     target_list.append(tgt)
                 metric.update(preds=preds_list, target=target_list)
+            elif self._model.task_type == "instance_segmentation":
+                from getitune.data.utils.structures.mask.mask_util import encode_rle
+
+                preds_list = []
+                for pred in predictions:
+                    if pred.boxes is None or pred.scores is None or pred.labels is None:
+                        msg = "Instance segmentation prediction is missing boxes, scores, or labels"
+                        raise RuntimeError(msg)
+                    pred_masks = []
+                    if pred.masks is not None and len(pred.masks):
+                        pred_masks = [encode_rle(mask.detach().cpu().bool()) for mask in pred.masks]
+                    preds_list.append(
+                        {
+                            "boxes": pred.boxes.to(device),
+                            "masks": pred_masks,
+                            "scores": pred.scores.to(device),
+                            "labels": pred.labels.to(device),
+                        }
+                    )
+                target_list = []
+                for i in range(len(predictions)):
+                    tgt: dict[str, object] = {
+                        "boxes": torch.zeros((0, 4), device=device),
+                        "masks": [],
+                        "labels": torch.zeros(0, dtype=torch.long, device=device),
+                    }
+                    if batch.bboxes is not None and i < len(batch.bboxes):
+                        tgt["boxes"] = batch.bboxes[i].data.to(device).float()
+                    if batch.labels is not None and i < len(batch.labels):
+                        tgt["labels"] = batch.labels[i].to(device).long()
+                    if batch.masks is not None and i < len(batch.masks):
+                        masks_tensor = batch.masks[i].data.to(torch.uint8)
+                        tgt["masks"] = [encode_rle(masks_tensor[j].bool()) for j in range(len(masks_tensor))]
+                    target_list.append(tgt)
+                metric.update(preds=preds_list, target=target_list)
             else:
                 msg = f"Unsupported task for torchmetrics evaluation: {self._model.task_type}"
                 raise NotImplementedError(msg)
@@ -602,11 +642,15 @@ class LibreYOLOEngine(Engine):
                         raise RuntimeError(msg)
                     boxes = pred.boxes.clone()
                     bboxes = _make_bboxes(boxes, (h, w)) if len(boxes) else None
+                    masks = None
+                    if self._model.task_type == "instance_segmentation" and pred.masks is not None:
+                        masks = tv_tensors.Mask(pred.masks.to(torch.uint8)) if len(pred.masks) else None
                     predictions.append(
                         Prediction(
                             image=batch.images[i],
                             img_info=info,
                             bboxes=bboxes,
+                            masks=masks,
                             label=pred.labels,
                             scores=pred.scores,
                         )

@@ -6,5 +6,6 @@
 from .base import LibreYOLOModel
 from .classification import LibreYOLOClassificationModel
 from .detection import LibreYOLODetectionModel
+from .instance_segmentation import LibreYOLOInstSegModel
 
-__all__ = ["LibreYOLOClassificationModel", "LibreYOLODetectionModel", "LibreYOLOModel"]
+__all__ = ["LibreYOLOClassificationModel", "LibreYOLODetectionModel", "LibreYOLOInstSegModel", "LibreYOLOModel"]
