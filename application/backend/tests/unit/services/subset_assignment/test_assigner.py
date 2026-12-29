@@ -159,6 +159,90 @@ class TestSubsetAssigner:
         assert result_item_ids == input_item_ids
 
 
+class TestSubsetAssignerRequiredLabels:
+    """Anomaly detection splits need normal and anomalous items in validation/testing."""
+
+    @pytest.fixture
+    def fxt_assigner(self):
+        return SubsetAssigner()
+
+    @pytest.fixture
+    def fxt_default_ratios(self):
+        return SplitRatios(train=0.7, val=0.2, test=0.1)
+
+    def test_required_labels_cover_training_validation_and_testing(self, fxt_assigner, fxt_default_ratios):
+        normal = uuid4()
+        anomaly = uuid4()
+        items = [DatasetItemWithLabels(item_id=uuid4(), labels={normal}) for _ in range(24)]
+        items += [DatasetItemWithLabels(item_id=uuid4(), labels={anomaly}) for _ in range(2)]
+        required = {
+            DatasetItemSubset.TRAINING: {normal},
+            DatasetItemSubset.VALIDATION: {normal, anomaly},
+            DatasetItemSubset.TESTING: {normal, anomaly},
+        }
+
+        result = fxt_assigner.assign(
+            items,
+            fxt_default_ratios,
+            has_all_subsets_assigned=False,
+            required_labels_by_subset=required,
+        )
+
+        labels_by_item = {item.item_id: item.labels for item in items}
+        labels_by_subset = {}
+        for assignment in result:
+            labels_by_subset.setdefault(assignment.subset, set()).update(labels_by_item[assignment.item_id])
+
+        for subset, labels in required.items():
+            assert labels.issubset(labels_by_subset.get(subset, set()))
+
+    def test_falls_back_to_per_item_assignment_to_satisfy_required_labels(self, fxt_assigner, fxt_default_ratios):
+        normal = uuid4()
+        anomaly = uuid4()
+        anomaly_group, normal_group_a, normal_group_b = uuid4(), uuid4(), uuid4()
+        items = [DatasetItemWithLabels(item_id=uuid4(), labels={anomaly}, group_id=anomaly_group) for _ in range(5)]
+        items += [DatasetItemWithLabels(item_id=uuid4(), labels={normal}, group_id=normal_group_a) for _ in range(5)]
+        items += [DatasetItemWithLabels(item_id=uuid4(), labels={normal}, group_id=normal_group_b) for _ in range(5)]
+        required = {
+            DatasetItemSubset.TRAINING: {normal},
+            DatasetItemSubset.VALIDATION: {normal, anomaly},
+            DatasetItemSubset.TESTING: {normal, anomaly},
+        }
+
+        result = fxt_assigner.assign(
+            items,
+            fxt_default_ratios,
+            has_all_subsets_assigned=False,
+            required_labels_by_subset=required,
+        )
+
+        labels_by_item = {item.item_id: item.labels for item in items}
+        for subset in (DatasetItemSubset.VALIDATION, DatasetItemSubset.TESTING):
+            subset_labels = set().union(
+                *(labels_by_item[assignment.item_id] for assignment in result if assignment.subset == subset)
+            )
+            assert subset_labels == {normal, anomaly}
+
+    def test_raises_when_required_label_coverage_is_impossible(self, fxt_assigner, fxt_default_ratios):
+        normal = uuid4()
+        anomaly = uuid4()
+        items = [DatasetItemWithLabels(item_id=uuid4(), labels={normal}) for _ in range(4)]
+        items.append(DatasetItemWithLabels(item_id=uuid4(), labels={anomaly}))
+        required = {
+            DatasetItemSubset.TRAINING: {normal},
+            DatasetItemSubset.VALIDATION: {normal, anomaly},
+            DatasetItemSubset.TESTING: {normal, anomaly},
+        }
+
+        with pytest.raises(ValueError, match="required subset label coverage"):
+            fxt_assigner.assign(
+                items,
+                fxt_default_ratios,
+                has_all_subsets_assigned=False,
+                required_labels_by_subset=required,
+            )
+
+
 class TestSubsetAssignerMediaGroups:
     """Group-aware assignment: items sharing a media group (e.g. frames of the same
     video) must not be split across subsets, and impossible cases must not crash."""

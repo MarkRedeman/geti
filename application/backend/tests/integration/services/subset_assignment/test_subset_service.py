@@ -64,6 +64,17 @@ class TestSubsetServiceIntegration:
         items = fxt_subset_service.get_unassigned_items_with_labels(fxt_project_id)
         assert len(items) == fxt_default_distribution.get(DatasetItemSubset.UNASSIGNED)  # based on default distribution
 
+    def test_get_items_with_labels_returns_items_from_all_subsets(
+        self,
+        fxt_project_id: UUID,
+        fxt_subset_service: SubsetService,
+        fxt_default_distribution: dict[DatasetItemSubset, int],
+    ) -> None:
+        items = fxt_subset_service.get_items_with_labels(fxt_project_id)
+
+        assert len(items) == sum(fxt_default_distribution.values())
+        assert {subset for _, subset in items} == set(fxt_default_distribution)
+
     def test_update_subset_assignments(
         self,
         fxt_project_id: UUID,
@@ -240,6 +251,25 @@ class TestSubsetServiceDatasetViewScope:
         items = fxt_subset_service.get_unassigned_items_with_labels(fxt_project_id, dataset_view_id=view_id)
 
         assert len(items) == 1
+
+    def test_get_items_with_labels_is_scoped_to_the_view(
+        self,
+        fxt_project_id: UUID,
+        fxt_subset_service: SubsetService,
+        fxt_dataset_view_with_items: Callable[[list[DatasetItemSubset]], UUID],
+    ) -> None:
+        view_id = fxt_dataset_view_with_items(
+            [DatasetItemSubset.UNASSIGNED, DatasetItemSubset.TRAINING, DatasetItemSubset.TESTING]
+        )
+
+        items = fxt_subset_service.get_items_with_labels(fxt_project_id, dataset_view_id=view_id)
+
+        assert len(items) == 3
+        assert {subset for _, subset in items} == {
+            DatasetItemSubset.UNASSIGNED,
+            DatasetItemSubset.TRAINING,
+            DatasetItemSubset.TESTING,
+        }
 
     def test_has_all_subsets_assigned_is_scoped_to_the_view(
         self,

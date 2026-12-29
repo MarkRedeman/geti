@@ -2,6 +2,7 @@
 # SPDX-License-Identifier: Apache-2.0
 
 from collections import defaultdict
+from collections.abc import Collection, Sequence
 from uuid import UUID
 
 import numpy as np
@@ -49,6 +50,7 @@ class SubsetAssigner:
         target_ratios: SplitRatios,
         has_all_subsets_assigned: bool,
         pinned_group_subsets: dict[UUID, DatasetItemSubset] | None = None,
+        required_labels_by_subset: dict[DatasetItemSubset, set[UUID]] | None = None,
     ) -> list[SubsetAssignment]:
         """
         Assigns dataset items to subsets based on target ratios.
@@ -70,6 +72,10 @@ class SubsetAssigner:
                 have assigned items in the project, mapped to their established subset. Items of
                 these groups always join the pinned subset, so incremental annotation of a video
                 cannot spread its frames across subsets.
+            required_labels_by_subset (dict[DatasetItemSubset, set[UUID]] | None): Labels that
+                must be represented in each subset. Assignment moves items between subsets when
+                needed to satisfy these requirements, falling back from group-aware to per-item
+                assignment if media groups prevent coverage.
         Returns:
             list[SubsetAssignment]: List of subset assignments for each item.
         """
@@ -94,19 +100,15 @@ class SubsetAssigner:
         items_by_group = self._group_items(items)
         group_keys = list(items_by_group.keys())
         has_multi_item_groups = any(len(indices) > 1 for indices in items_by_group.values())
-        use_groups = has_multi_item_groups and len(group_keys) >= MIN_GROUPS_FOR_GROUP_AWARE_SPLIT
-
-        if use_groups:
-            # Stratify at the group level so that no media group spans multiple subsets.
-            labels_per_unit = [frozenset().union(*(items[i].labels for i in items_by_group[key])) for key in group_keys]
-        else:
-            self._warn_on_unavoidable_leakage(items, items_by_group, has_multi_item_groups)
-            labels_per_unit = [item.labels for item in items]
-
-        indices_by_subset = self._stratify(labels_per_unit, target_ratios)
-
-        if not has_all_subsets_assigned:
-            self._ensure_all_subsets_nonempty(indices_by_subset)
+        use_groups, indices_by_subset = self._assign_units(
+            items,
+            items_by_group,
+            group_keys,
+            has_multi_item_groups,
+            target_ratios,
+            has_all_subsets_assigned,
+            required_labels_by_subset,
+        )
 
         if use_groups:
             return pinned_assignments + self._group_assignments(items, indices_by_subset, items_by_group, group_keys)
@@ -135,7 +137,9 @@ class SubsetAssigner:
                 pinned_assignments.append(SubsetAssignment(item_id=item.item_id, subset=subset))
         return pinned_assignments, free_items
 
-    def _stratify(self, labels_per_unit: list, target_ratios: SplitRatios) -> dict[DatasetItemSubset, list[int]]:
+    def _stratify(
+        self, labels_per_unit: Sequence[Collection[UUID]], target_ratios: SplitRatios
+    ) -> dict[DatasetItemSubset, list[int]]:
         """Run iterative stratification over the given units (items or media groups)."""
         from skmultilearn.model_selection import IterativeStratification
 
@@ -156,6 +160,133 @@ class SubsetAssigner:
             DatasetItemSubset.VALIDATION: splits[1][1].tolist(),
             DatasetItemSubset.TESTING: splits[2][1].tolist(),
         }
+
+    def _assign_units(
+        self,
+        items: list[DatasetItemWithLabels],
+        items_by_group: dict[object, list[int]],
+        group_keys: list,
+        has_multi_item_groups: bool,
+        target_ratios: SplitRatios,
+        has_all_subsets_assigned: bool,
+        required_labels_by_subset: dict[DatasetItemSubset, set[UUID]] | None,
+    ) -> tuple[bool, dict[DatasetItemSubset, list[int]]]:
+        """Stratify at group level when possible, otherwise at item level."""
+        grouped_assignment_requested = has_multi_item_groups and len(group_keys) >= MIN_GROUPS_FOR_GROUP_AWARE_SPLIT
+        if grouped_assignment_requested:
+            # Stratify at the group level so that no media group spans multiple subsets.
+            labels_per_unit: Sequence[Collection[UUID]] = [
+                frozenset().union(*(items[i].labels for i in items_by_group[key])) for key in group_keys
+            ]
+            indices_by_subset = self._stratify(labels_per_unit, target_ratios)
+            if not has_all_subsets_assigned:
+                self._ensure_all_subsets_nonempty(indices_by_subset)
+            if not required_labels_by_subset:
+                return True, indices_by_subset
+            try:
+                self._ensure_required_labels(labels_per_unit, indices_by_subset, required_labels_by_subset)
+                return True, indices_by_subset
+            except ValueError:
+                logger.warning(
+                    "Required label coverage cannot be satisfied without splitting media groups; "
+                    "falling back to per-item subset assignment."
+                )
+        else:
+            self._warn_on_unavoidable_leakage(items, items_by_group, has_multi_item_groups)
+
+        labels_per_unit = [item.labels for item in items]
+        indices_by_subset = self._stratify(labels_per_unit, target_ratios)
+        if not has_all_subsets_assigned:
+            self._ensure_all_subsets_nonempty(indices_by_subset)
+        if required_labels_by_subset:
+            self._ensure_required_labels(labels_per_unit, indices_by_subset, required_labels_by_subset)
+        return False, indices_by_subset
+
+    @staticmethod
+    def _labels_in_units(labels_per_unit: Sequence[Collection[UUID]], indices: list[int]) -> set[UUID]:
+        if not indices:
+            return set()
+        return set().union(*(labels_per_unit[index] for index in indices))
+
+    @classmethod
+    def _find_required_label_move(
+        cls,
+        labels_per_unit: Sequence[Collection[UUID]],
+        indices_by_subset: dict[DatasetItemSubset, list[int]],
+        required_labels_by_subset: dict[DatasetItemSubset, set[UUID]],
+        target_subset: DatasetItemSubset,
+        label: UUID,
+        subset_order: dict[DatasetItemSubset, int],
+    ) -> tuple[DatasetItemSubset, int] | None:
+        """Find a safe donor unit to move into *target_subset* for *label*."""
+        candidates: list[tuple[int, int, DatasetItemSubset, int]] = []
+        for donor_subset, donor_indices in indices_by_subset.items():
+            if donor_subset == target_subset:
+                continue
+            required_donor_labels = required_labels_by_subset.get(donor_subset, set())
+            for index in donor_indices:
+                if label not in labels_per_unit[index]:
+                    continue
+                remaining = [i for i in donor_indices if i != index]
+                remaining_labels = cls._labels_in_units(labels_per_unit, remaining)
+                if remaining and required_donor_labels.issubset(remaining_labels):
+                    candidates.append((len(donor_indices), subset_order[donor_subset], donor_subset, index))
+
+        if not candidates:
+            return None
+        candidates.sort(key=lambda candidate: (-candidate[0], candidate[1]))
+        _, _, donor_subset, index = candidates[0]
+        return donor_subset, index
+
+    @classmethod
+    def _ensure_required_labels(
+        cls,
+        labels_per_unit: Sequence[Collection[UUID]],
+        indices_by_subset: dict[DatasetItemSubset, list[int]],
+        required_labels_by_subset: dict[DatasetItemSubset, set[UUID]],
+    ) -> None:
+        """Move units between subsets until every required label is represented."""
+        for subset in required_labels_by_subset:
+            indices_by_subset.setdefault(subset, [])
+
+        available_labels = set().union(*labels_per_unit) if labels_per_unit else set()
+        required_labels = set().union(*required_labels_by_subset.values()) if required_labels_by_subset else set()
+        if required_labels - available_labels:
+            raise ValueError(
+                "Unable to satisfy required subset label coverage because one or more required labels "
+                "are not present in any annotated dataset item. Add labeled items before training."
+            )
+
+        subset_order = {subset: index for index, subset in enumerate(DatasetItemSubset)}
+        made_change = True
+        while made_change:
+            made_change = False
+            for target_subset, subset_required_labels in required_labels_by_subset.items():
+                for label in sorted(subset_required_labels, key=str):
+                    target_indices = indices_by_subset[target_subset]
+                    if label in cls._labels_in_units(labels_per_unit, target_indices):
+                        continue
+
+                    move = cls._find_required_label_move(
+                        labels_per_unit,
+                        indices_by_subset,
+                        required_labels_by_subset,
+                        target_subset,
+                        label,
+                        subset_order,
+                    )
+                    if move is None:
+                        raise ValueError(
+                            "Unable to satisfy required subset label coverage while keeping every subset "
+                            "populated. For anomaly detection, validation and testing each require normal "
+                            "and anomalous items, and training requires a normal item; add more labeled items "
+                            "or adjust the split."
+                        )
+
+                    donor_subset, index = move
+                    indices_by_subset[donor_subset].remove(index)
+                    indices_by_subset[target_subset].append(index)
+                    made_change = True
 
     @staticmethod
     def _group_items(items: list[DatasetItemWithLabels]) -> dict[object, list[int]]:

@@ -45,9 +45,11 @@ from app.models import (
     TrainingJobParams,
     TrainingStatus,
 )
+from app.models import TaskType as AppTaskType
 from app.models.model_manifest import TimmPretrainedWeights
 from app.models.model_revision import ModelFormat, ModelPrecision
 from app.models.system import DeviceInfo, DeviceType
+from app.models.task import ANOMALY_ANOMALY_LABEL_INDEX, ANOMALY_NORMAL_LABEL_INDEX
 from app.models.training_configuration.configuration import TrainingConfiguration
 from app.models.training_configuration.dataset_preparation import Filtering
 from app.services import (
@@ -65,6 +67,7 @@ from app.services import (
 from app.services.base import InvalidImageError
 from app.services.model_manifest_service import ManifestNotFoundException
 from app.services.ome.materialization import OME_PROJECTIONS_FILENAME
+from app.services.subset_assignment import DatasetItemWithLabels
 from app.supported_models.timm import TimmManifestProvider
 
 MODEL_WEIGHTS_PATH = "model_weights_path"
@@ -182,9 +185,55 @@ class GetiTuneTrainer(Execution[TrainingJobParams]):
 
             return weights_path
 
+    @staticmethod
+    def _anomaly_required_labels(task: Task | None) -> dict[DatasetItemSubset, set[UUID]] | None:
+        if task is None or task.task_type is not AppTaskType.ANOMALY_DETECTION:
+            return None
+        if len(task.labels) <= ANOMALY_ANOMALY_LABEL_INDEX:
+            raise ValueError("Anomaly detection requires exactly two labels (normal and anomaly).")
+        normal_label_id = task.labels[ANOMALY_NORMAL_LABEL_INDEX].id
+        anomaly_label_id = task.labels[ANOMALY_ANOMALY_LABEL_INDEX].id
+        return {
+            DatasetItemSubset.TRAINING: {normal_label_id},
+            DatasetItemSubset.VALIDATION: {normal_label_id, anomaly_label_id},
+            DatasetItemSubset.TESTING: {normal_label_id, anomaly_label_id},
+        }
+
+    @staticmethod
+    def _has_required_label_coverage(
+        items_with_subsets: list[tuple[DatasetItemWithLabels, DatasetItemSubset]],
+        required_labels_by_subset: dict[DatasetItemSubset, set[UUID]],
+    ) -> bool:
+        labels_by_subset: dict[DatasetItemSubset, set[UUID]] = {}
+        for item, subset in items_with_subsets:
+            if subset != DatasetItemSubset.UNASSIGNED:
+                labels_by_subset.setdefault(subset, set()).update(item.labels)
+        return all(
+            required_labels.issubset(labels_by_subset.get(subset, set()))
+            for subset, required_labels in required_labels_by_subset.items()
+        )
+
+    @staticmethod
+    def _validate_anomaly_item_counts(task: Task, items: list[DatasetItemWithLabels]) -> None:
+        normal_label = task.labels[ANOMALY_NORMAL_LABEL_INDEX]
+        anomaly_label = task.labels[ANOMALY_ANOMALY_LABEL_INDEX]
+        normal_count = sum(1 for item in items if normal_label.id in item.labels)
+        anomaly_count = sum(1 for item in items if anomaly_label.id in item.labels)
+        if normal_count < 3 or anomaly_count < 2:
+            raise ValueError(
+                f"Anomaly detection requires at least 3 '{normal_label.name}' (normal) items and at least 2 "
+                f"'{anomaly_label.name}' (anomalous) items so that training has normal items and validation "
+                f"and testing each contain both normal and anomalous items; found {normal_count} normal and "
+                f"{anomaly_count} anomalous items."
+            )
+
     @step("Assign Dataset Subsets")
     def assign_subsets(
-        self, training_config: TrainingConfiguration, project_id: UUID, dataset_view_id: UUID | None = None
+        self,
+        training_config: TrainingConfiguration,
+        project_id: UUID,
+        dataset_view_id: UUID | None = None,
+        task: Task | None = None,
     ) -> None:
         """Assigning subsets to all unassigned dataset items in the project dataset, or in the selected view."""
         with self._db_session_factory() as db:
@@ -194,11 +243,34 @@ class GetiTuneTrainer(Execution[TrainingJobParams]):
                 project_id, dataset_view_id=dataset_view_id
             )
 
+            required_labels_by_subset = self._anomaly_required_labels(task)
+            reassign_all_items = False
+            if required_labels_by_subset is not None:
+                items_with_subsets = self._subset_service.get_items_with_labels(
+                    project_id, dataset_view_id=dataset_view_id
+                )
+                if not self._has_required_label_coverage(items_with_subsets, required_labels_by_subset):
+                    all_items = [item for item, _ in items_with_subsets]
+                    if all_items:
+                        if task is None:
+                            raise ValueError("Anomaly detection subset assignment requires task label metadata.")
+                        self._validate_anomaly_item_counts(task, all_items)
+                        logger.warning(
+                            "Anomaly detection subsets are missing required normal/anomalous coverage; "
+                            "reassigning all annotated items."
+                        )
+                        self.update_message(
+                            "Reassigning items so validation and testing contain both normal and anomalous items"
+                        )
+                        unassigned_items = all_items
+                        reassign_all_items = True
+
             if not unassigned_items:
                 self.update_message("No unassigned items found")
                 return
 
-            self.update_message(f"Found {len(unassigned_items)} unassigned items")
+            if not reassign_all_items:
+                self.update_message(f"Found {len(unassigned_items)} unassigned items")
 
             # Get target ratios
             split_params = training_config.task_level_parameters.dataset_preparation.subset_split
@@ -208,13 +280,27 @@ class GetiTuneTrainer(Execution[TrainingJobParams]):
             logger.info("Target subset ratios for unassigned items: {}", target_ratios)
 
             self.update_message("Computing optimal subset assignments")
-            has_all_subsets_assigned = self._subset_service.has_all_subsets_assigned(
-                project_id, dataset_view_id=dataset_view_id
-            )
-            pinned_group_subsets = self._subset_service.get_pinned_group_subsets(project_id)
-            assignments = self._subset_assigner.assign(
-                unassigned_items, target_ratios, has_all_subsets_assigned, pinned_group_subsets
-            )
+            if reassign_all_items:
+                has_all_subsets_assigned = False
+                pinned_group_subsets = {}
+            else:
+                has_all_subsets_assigned = self._subset_service.has_all_subsets_assigned(
+                    project_id, dataset_view_id=dataset_view_id
+                )
+                pinned_group_subsets = self._subset_service.get_pinned_group_subsets(project_id)
+
+            if reassign_all_items and required_labels_by_subset is not None:
+                assignments = self._subset_assigner.assign(
+                    unassigned_items,
+                    target_ratios,
+                    has_all_subsets_assigned,
+                    pinned_group_subsets,
+                    required_labels_by_subset=required_labels_by_subset,
+                )
+            else:
+                assignments = self._subset_assigner.assign(
+                    unassigned_items, target_ratios, has_all_subsets_assigned, pinned_group_subsets
+                )
 
             # Persist assignments
             self.update_message("Persisting subset assignments")
@@ -824,7 +910,10 @@ class GetiTuneTrainer(Execution[TrainingJobParams]):
             training_params=params, task=task
         )
         self.assign_subsets(
-            training_config=training_config, project_id=project_id, dataset_view_id=params.dataset_view_id
+            training_config=training_config,
+            project_id=project_id,
+            dataset_view_id=params.dataset_view_id,
+            task=task,
         )
         dataset_info = self.prepare_training_dataset(
             project_id=project_id,

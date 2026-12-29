@@ -333,6 +333,19 @@ class DatasetViewRepository(BaseRepository[DatasetViewDB]):
         )
         return [(row[0], row[1]) for row in self.db.execute(stmt).all()]
 
+    def list_items_with_labels(self, dataset_view_id: str) -> list[tuple[DatasetItemLabelDB, str | None, str]]:
+        """List label rows of all annotated dataset items in a view, paired with parent video id and subset."""
+        stmt = (
+            select(DatasetItemLabelDB, MediaDB.parent_id, DatasetItemDB.subset)
+            .join(DatasetItemDB, DatasetItemLabelDB.dataset_item_id == DatasetItemDB.id)
+            .join(MediaDB, MediaDB.id == DatasetItemDB.id)
+            .where(
+                DatasetItemDB.project_id == self.project_id,
+                self._media_in_view_condition(dataset_view_id),
+            )
+        )
+        return [(row[0], row[1], row[2]) for row in self.db.execute(stmt).all()]
+
     def has_all_subsets_assigned(self, dataset_view_id: str) -> bool:
         """Return True if the view has at least one item in each of TRAINING, VALIDATION and TESTING subsets."""
         stmt = (

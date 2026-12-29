@@ -40,6 +40,33 @@ class SubsetService(BaseSessionManagedService):
             for item_id, labels in items_dict.items()
         ]
 
+    def get_items_with_labels(
+        self, project_id: UUID, dataset_view_id: UUID | None = None
+    ) -> list[tuple[DatasetItemWithLabels, DatasetItemSubset]]:
+        """Retrieve all annotated dataset items with their current subset, optionally scoped to a dataset view."""
+        if dataset_view_id is not None:
+            view_repo = DatasetViewRepository(project_id=str(project_id), db=self.db_session)
+            items_with_labels_db = view_repo.list_items_with_labels(str(dataset_view_id))
+        else:
+            repo = DatasetItemRepository(project_id=str(project_id), db=self.db_session)
+            items_with_labels_db = repo.list_items_with_labels()
+
+        items_dict = defaultdict(set)
+        group_by_item: dict[str, UUID | None] = {}
+        subset_by_item: dict[str, DatasetItemSubset] = {}
+        for label, video_id, subset in items_with_labels_db:
+            items_dict[label.dataset_item_id].add(UUID(label.label_id))
+            group_by_item[label.dataset_item_id] = UUID(video_id) if video_id else None
+            subset_by_item[label.dataset_item_id] = DatasetItemSubset(subset)
+
+        return [
+            (
+                DatasetItemWithLabels(item_id=UUID(item_id), labels=labels, group_id=group_by_item[item_id]),
+                subset_by_item[item_id],
+            )
+            for item_id, labels in items_dict.items()
+        ]
+
     def get_pinned_group_subsets(self, project_id: UUID) -> dict[UUID, DatasetItemSubset]:
         """Map each video that already has assigned frames to its established subset.
 

@@ -43,6 +43,7 @@ from app.execution.training.getitune_trainer import (
 from app.models import (
     DatasetItemAnnotationStatus,
     DatasetItemSubset,
+    Label,
     ModelVariant,
     Task,
     TaskType,
@@ -512,6 +513,99 @@ class TestGetiTuneTrainerAssignSubsets:
             project_id, dataset_view_id=dataset_view_id
         )
         fxt_subset_service.has_all_subsets_assigned.assert_called_once_with(project_id, dataset_view_id=dataset_view_id)
+
+
+class TestGetiTuneTrainerAssignAnomalySubsets:
+    """Tests for anomaly-specific subset coverage handling."""
+
+    @staticmethod
+    def _task() -> Task:
+        return Task(
+            task_type=TaskType.ANOMALY_DETECTION,
+            labels=[
+                Label(id=uuid4(), name="Normal", color="#25A18E"),
+                Label(id=uuid4(), name="Anomaly", color="#E96115"),
+            ],
+        )
+
+    @staticmethod
+    def _training_config() -> TrainingConfiguration:
+        return TrainingConfiguration(
+            task_level_parameters=TaskLevelParameters(),
+            algo_level_parameters=MagicMock(spec=AlgoLevelParameters),
+        )
+
+    def test_reassigns_all_anomaly_items_when_validation_or_testing_misses_a_class(
+        self,
+        fxt_getitune_trainer: Callable[[], GetiTuneTrainer],
+        fxt_subset_service: Mock,
+        fxt_assigner: Mock,
+    ) -> None:
+        getitune_trainer = fxt_getitune_trainer()
+        project_id = uuid4()
+        task = self._task()
+        normal_label, anomaly_label = task.labels
+        normal_items = [DatasetItemWithLabels(item_id=uuid4(), labels={normal_label.id}) for _ in range(3)]
+        anomaly_items = [DatasetItemWithLabels(item_id=uuid4(), labels={anomaly_label.id}) for _ in range(2)]
+        all_items = normal_items + anomaly_items
+        fxt_subset_service.get_unassigned_items_with_labels.return_value = []
+        fxt_subset_service.get_items_with_labels.return_value = [
+            (item, DatasetItemSubset.TRAINING) for item in all_items
+        ]
+        expected_assignments = [
+            SubsetAssignment(item_id=normal_items[0].item_id, subset=DatasetItemSubset.TRAINING),
+            SubsetAssignment(item_id=normal_items[1].item_id, subset=DatasetItemSubset.VALIDATION),
+            SubsetAssignment(item_id=anomaly_items[0].item_id, subset=DatasetItemSubset.VALIDATION),
+            SubsetAssignment(item_id=normal_items[2].item_id, subset=DatasetItemSubset.TESTING),
+            SubsetAssignment(item_id=anomaly_items[1].item_id, subset=DatasetItemSubset.TESTING),
+        ]
+        fxt_assigner.assign.return_value = expected_assignments
+
+        getitune_trainer.assign_subsets(
+            training_config=self._training_config(),
+            project_id=project_id,
+            task=task,
+        )
+
+        fxt_subset_service.get_items_with_labels.assert_called_once_with(project_id, dataset_view_id=None)
+        args = fxt_assigner.assign.call_args.args
+        assert args[0] == all_items
+        assert args[2] is False
+        assert fxt_assigner.assign.call_args.kwargs["required_labels_by_subset"] == {
+            DatasetItemSubset.TRAINING: {normal_label.id},
+            DatasetItemSubset.VALIDATION: {normal_label.id, anomaly_label.id},
+            DatasetItemSubset.TESTING: {normal_label.id, anomaly_label.id},
+        }
+        fxt_subset_service.update_subset_assignments.assert_called_once_with(project_id, expected_assignments)
+
+    def test_raises_clear_error_when_anomaly_items_cannot_cover_both_classes(
+        self,
+        fxt_getitune_trainer: Callable[[], GetiTuneTrainer],
+        fxt_subset_service: Mock,
+        fxt_assigner: Mock,
+    ) -> None:
+        getitune_trainer = fxt_getitune_trainer()
+        project_id = uuid4()
+        task = self._task()
+        normal_label, anomaly_label = task.labels
+        all_items = [
+            DatasetItemWithLabels(item_id=uuid4(), labels={normal_label.id}),
+            DatasetItemWithLabels(item_id=uuid4(), labels={normal_label.id}),
+            DatasetItemWithLabels(item_id=uuid4(), labels={anomaly_label.id}),
+        ]
+        fxt_subset_service.get_unassigned_items_with_labels.return_value = []
+        fxt_subset_service.get_items_with_labels.return_value = [
+            (item, DatasetItemSubset.TRAINING) for item in all_items
+        ]
+
+        with pytest.raises(ValueError, match="at least 3 'Normal'.*at least 2 'Anomaly'"):
+            getitune_trainer.assign_subsets(
+                training_config=self._training_config(),
+                project_id=project_id,
+                task=task,
+            )
+
+        fxt_assigner.assign.assert_not_called()
 
 
 class TestGetiTuneTrainerCreateTrainingDataset:
