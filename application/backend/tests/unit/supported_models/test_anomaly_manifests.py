@@ -15,16 +15,19 @@ ANOMALY_MANIFESTS = {
     "anomaly-detection-anomalib-padim": {
         "name": "Anomalib PaDiM",
         "max_epochs": 1,
+        "batch_size": 32,
         "weight_decay": 0.0001,
     },
     "anomaly-detection-anomalib-patchcore": {
         "name": "Anomalib PatchCore",
         "max_epochs": 1,
+        "batch_size": 32,
         "weight_decay": 0.0001,
     },
     "anomaly-detection-anomalib-efficient-ad": {
         "name": "Anomalib EfficientAd",
         "max_epochs": 10,
+        "batch_size": 1,
         "weight_decay": 0.00001,
     },
 }
@@ -62,7 +65,7 @@ class TestAnomalyDetectionManifests:
         assert manifest.stats.benchmark_metrics.image_auroc is None
         assert manifest.stats.benchmark_metrics.pixel_auroc is None
         assert manifest.hyperparameters.training.max_epochs == expected["max_epochs"]
-        assert manifest.hyperparameters.training.batch_size == 32
+        assert manifest.hyperparameters.training.batch_size == expected["batch_size"]
         assert manifest.hyperparameters.training.learning_rate == 0.0001
         assert manifest.hyperparameters.training.weight_decay == expected["weight_decay"]
         assert manifest.hyperparameters.training.early_stopping.enable is False

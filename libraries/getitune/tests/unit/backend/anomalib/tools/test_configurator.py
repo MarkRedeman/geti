@@ -20,14 +20,16 @@ _ANOMALY_RECIPE_DIR = Path(__file__).resolve().parents[5] / "src" / "getitune" /
 
 
 @pytest.mark.parametrize(
-    ("recipe_name", "expected_model", "expected_epochs"),
+    ("recipe_name", "expected_model", "expected_epochs", "expected_batch"),
     [
-        ("anomalib_padim", "Padim", 1),
-        ("anomalib_patchcore", "Patchcore", 1),
-        ("anomalib_efficient_ad", "EfficientAd", 10),
+        ("anomalib_padim", "Padim", 1, 32),
+        ("anomalib_patchcore", "Patchcore", 1, 32),
+        ("anomalib_efficient_ad", "EfficientAd", 10, 1),
     ],
 )
-def test_convert_recipe_defaults(recipe_name: str, expected_model: str, expected_epochs: int) -> None:
+def test_convert_recipe_defaults(
+    recipe_name: str, expected_model: str, expected_epochs: int, expected_batch: int
+) -> None:
     recipe_path = _RECIPE_DIR / f"{recipe_name}.yaml"
     config = Configurator.convert(recipe_path)
 
@@ -40,7 +42,7 @@ def test_convert_recipe_defaults(recipe_name: str, expected_model: str, expected
     assert config["model"]["init_args"]["pretrained"] is True
     assert config["model"]["init_args"]["imgsz"] == 256
     assert config["training"]["epochs"] == expected_epochs
-    assert config["training"]["batch"] == 32
+    assert config["training"]["batch"] == expected_batch
     assert config["training"]["lr"] == pytest.approx(0.0001)
     assert config["max_epochs"] == expected_epochs
     assert config["export"]["format"] == "OPENVINO"
@@ -49,7 +51,8 @@ def test_convert_recipe_defaults(recipe_name: str, expected_model: str, expected
     assert config["data"]["input_size"] == [256, 256]
     assert config["data"]["tile_config"] == {"enable_tiler": False, "enable_adaptive_tiling": False}
     for subset in ("train_subset", "val_subset", "test_subset"):
-        assert config["data"][subset]["batch_size"] == 32
+        expected_subset_batch = expected_batch if subset == "train_subset" else 32
+        assert config["data"][subset]["batch_size"] == expected_subset_batch
         assert config["data"][subset]["augmentations_gpu"] == []
 
 
@@ -172,11 +175,11 @@ def test_build_datamodule_from_classification_asset() -> None:
 
 
 @pytest.mark.parametrize(
-    ("recipe_name", "expected_model", "expected_epochs", "expected_weight_decay"),
+    ("recipe_name", "expected_model", "expected_epochs", "expected_weight_decay", "expected_batch"),
     [
-        ("anomalib_padim", "Padim", 1, 0.0001),
-        ("anomalib_patchcore", "Patchcore", 1, 0.0001),
-        ("anomalib_efficient_ad", "EfficientAd", 10, 0.00001),
+        ("anomalib_padim", "Padim", 1, 0.0001, 32),
+        ("anomalib_patchcore", "Patchcore", 1, 0.0001, 32),
+        ("anomalib_efficient_ad", "EfficientAd", 10, 0.00001, 1),
     ],
 )
 def test_convert_anomaly_recipe_defaults(
@@ -184,6 +187,7 @@ def test_convert_anomaly_recipe_defaults(
     expected_model: str,
     expected_epochs: int,
     expected_weight_decay: float,
+    expected_batch: int,
 ) -> None:
     recipe_path = _ANOMALY_RECIPE_DIR / f"{recipe_name}.yaml"
     config = Configurator.convert(recipe_path)
@@ -195,7 +199,7 @@ def test_convert_anomaly_recipe_defaults(
     assert config["model"]["init_args"]["pretrained"] is True
     assert config["model"]["init_args"]["imgsz"] == 256
     assert config["training"]["epochs"] == expected_epochs
-    assert config["training"]["batch"] == 32
+    assert config["training"]["batch"] == expected_batch
     assert config["training"]["lr"] == pytest.approx(0.0001)
     assert config["training"]["weight_decay"] == pytest.approx(expected_weight_decay)
     assert config["max_epochs"] == expected_epochs
@@ -204,7 +208,8 @@ def test_convert_anomaly_recipe_defaults(
     assert config["data"]["input_size"] == [256, 256]
     assert config["data"]["tile_config"] == {"enable_tiler": False, "enable_adaptive_tiling": False}
     for subset in ("train_subset", "val_subset", "test_subset"):
-        assert config["data"][subset]["batch_size"] == 32
+        expected_subset_batch = expected_batch if subset == "train_subset" else 32
+        assert config["data"][subset]["batch_size"] == expected_subset_batch
         assert config["data"][subset]["augmentations_gpu"] == []
 
 

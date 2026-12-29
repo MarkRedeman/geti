@@ -8,9 +8,9 @@ from app.models.model_manifest import TimmPretrainedWeights
 from app.services.model_manifest_service import ModelManifestService
 
 ANOMALIB_MANIFESTS = {
-    "image-classification-anomalib-padim": {"name": "Anomalib PaDiM", "max_epochs": 1},
-    "image-classification-anomalib-patchcore": {"name": "Anomalib PatchCore", "max_epochs": 1},
-    "image-classification-anomalib-efficient-ad": {"name": "Anomalib EfficientAd", "max_epochs": 10},
+    "image-classification-anomalib-padim": {"name": "Anomalib PaDiM", "max_epochs": 1, "batch_size": 32},
+    "image-classification-anomalib-patchcore": {"name": "Anomalib PatchCore", "max_epochs": 1, "batch_size": 32},
+    "image-classification-anomalib-efficient-ad": {"name": "Anomalib EfficientAd", "max_epochs": 10, "batch_size": 1},
 }
 
 
@@ -34,7 +34,7 @@ class TestAnomalibManifests:
         assert manifest.stats.trainable_parameters > 0
         assert manifest.stats.benchmark_metrics.imagenet_top1_accuracy is None
         assert manifest.hyperparameters.training.max_epochs == expected["max_epochs"]
-        assert manifest.hyperparameters.training.batch_size == 32
+        assert manifest.hyperparameters.training.batch_size == expected["batch_size"]
         assert manifest.hyperparameters.training.input_size_height == 256
         assert manifest.hyperparameters.training.input_size_width == 256
 

@@ -152,7 +152,7 @@ class AnomalibEngine(Engine):
         if resolved_epochs is None:
             resolved_epochs = 1
 
-        resolved_batch = batch if batch is not None else self._train_args.get("batch", 32)
+        resolved_batch = self._resolve_batch_size(batch)
         resolved_lr = lr0 if lr0 is not None else lr
         if resolved_lr is None:
             resolved_lr = self._train_args.get("lr", self._train_args.get("lr0"))
@@ -557,6 +557,15 @@ class AnomalibEngine(Engine):
             "enable_model_summary": False,
             **trainer_kwargs,
         }
+        if accelerator == "xpu":
+            # Lightning's default SingleDeviceStrategy resolves XPU to CPU unless the
+            # Anomalib single-XPU strategy is selected explicitly.
+            engine_kwargs["strategy"] = "xpu_single"
+            if precision in ("16-mixed", "bf16-mixed"):
+                from lightning.pytorch.plugins.precision import MixedPrecision
+
+                engine_kwargs["precision"] = None
+                engine_kwargs["plugins"] = [MixedPrecision(precision=cast("Any", precision), device="xpu")]
         return AnomalibEngineClass(**engine_kwargs), recorder
 
     @staticmethod
@@ -1234,6 +1243,18 @@ class AnomalibEngine(Engine):
         if device_str.isdigit():
             return torch.device(f"cuda:{device_str}")
         return torch.device(device_str)
+
+    def _resolve_batch_size(self, batch: int | None) -> int:
+        resolved_batch = batch if batch is not None else self._train_args.get("batch", 32)
+        resolved_batch = int(resolved_batch)
+        normalized_name = self._model.model_name.replace("_", "").replace("-", "").lower()
+        if normalized_name == "efficientad" and resolved_batch != 1:
+            logger.warning(
+                "EfficientAd requires a training batch size of 1; overriding batch=%s to 1.",
+                resolved_batch,
+            )
+            return 1
+        return resolved_batch
 
     def _apply_devices(self, devices: list[int] | int) -> None:
         if isinstance(devices, int):

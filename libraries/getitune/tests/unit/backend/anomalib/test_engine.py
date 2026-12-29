@@ -136,6 +136,61 @@ def test_resolve_precision_handles_cpu_and_other_values(caplog: pytest.LogCaptur
     assert AnomalibEngine._resolve_precision("nonsense", torch.device("cuda")) == "32-true"
 
 
+def test_create_anomalib_engine_uses_xpu_strategy_and_precision_plugin(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    created: dict[str, Any] = {}
+
+    class FakeEngine:
+        def __init__(self, **kwargs: object) -> None:
+            self.kwargs = kwargs
+            created["engine"] = self
+
+    class FakeFolder:
+        pass
+
+    _install_fake_anomalib(monkeypatch, FakeEngine, FakeFolder)
+    model = AnomalibClassificationModel("Padim", ["Normal", "Anomaly"])
+    engine = AnomalibEngine(model=model, data=_fake_datamodule(), work_dir=tmp_path, device="xpu")
+
+    engine._create_anomalib_engine(epochs=2, precision="16-mixed", callbacks=[], trainer_kwargs={})
+
+    kwargs = created["engine"].kwargs
+    assert kwargs["accelerator"] == "xpu"
+    assert kwargs["strategy"] == "xpu_single"
+    assert kwargs["precision"] is None
+    plugin = kwargs["plugins"][0]
+    assert plugin.device == "xpu"
+    assert plugin.precision == "16-mixed"
+
+
+def test_resolve_batch_size_clamps_efficient_ad(
+    tmp_path: Path,
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    efficient_ad = AnomalibEngine(
+        model=AnomalibClassificationModel("EfficientAd", ["Normal", "Anomaly"]),
+        data=_fake_datamodule(),
+        work_dir=tmp_path / "work",
+        device="cpu",
+        train_args={"batch": 32},
+    )
+    padim = AnomalibEngine(
+        model=AnomalibClassificationModel("Padim", ["Normal", "Anomaly"]),
+        data=_fake_datamodule(),
+        work_dir=tmp_path / "work",
+        device="cpu",
+        train_args={"batch": 32},
+    )
+
+    with caplog.at_level(logging.WARNING):
+        assert efficient_ad._resolve_batch_size(None) == 1
+        assert efficient_ad._resolve_batch_size(8) == 1
+    assert "EfficientAd requires a training batch size of 1" in caplog.text
+    assert padim._resolve_batch_size(8) == 8
+
+
 def test_train_delegates_and_writes_checkpoint_and_metrics(
     tmp_path: Path,
     monkeypatch: pytest.MonkeyPatch,
