@@ -251,3 +251,37 @@ def test_materialize_reuses_cached_dataset(
     second = materialize_dataset(data, tmp_path, reuse=True)
     assert second.counts == first.counts
     assert second.root == first.root
+
+
+def test_materialize_invalidates_cache_when_labels_change(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    data = _data_module(
+        ["Normal", "Anomaly"],
+        train=[_item(0)],
+        val=[_item(0), _item(1)],
+        test=[_item(0), _item(1)],
+    )
+    materialize_dataset(data, tmp_path)
+
+    data.subsets["val"] = FakeDataset([_item(1), _item(0)], ["Normal", "Anomaly"])
+    calls: list[int] = []
+    original = materializer.save_image_as_png
+
+    def spy(image: object, path: Path) -> None:
+        calls.append(1)
+        original(image, path)
+
+    monkeypatch.setattr(materializer, "save_image_as_png", spy)
+    second = materialize_dataset(data, tmp_path, reuse=True)
+
+    assert calls, "changed labels must trigger re-materialization"
+    assert second.counts == {
+        "train_good": 1,
+        "train_bad": 0,
+        "val_good": 1,
+        "val_bad": 1,
+        "test_good": 1,
+        "test_bad": 1,
+    }

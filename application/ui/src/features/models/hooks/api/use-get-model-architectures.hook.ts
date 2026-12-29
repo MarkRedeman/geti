@@ -63,9 +63,9 @@ export const useGetTaskModelArchitectures = () => {
 
     const { data } = useSuspenseQuery(getTaskModelArchitecturesQueryOptions(projectData.task.task_type));
 
-    const isCompatibleAnomalyClassification = isAnomalyCompatibleLabels(
-        (projectData.task.labels ?? []).map((label) => label.name)
-    );
+    const isCompatibleAnomalyClassification =
+        projectData.task.exclusive_labels &&
+        isAnomalyCompatibleLabels((projectData.task.labels ?? []).map((label) => label.name));
     const compatibleArchitectures = data.model_architectures.filter(
         (architecture) => !isAnomalibClassificationArchitecture(architecture.id) || isCompatibleAnomalyClassification
     );

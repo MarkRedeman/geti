@@ -73,6 +73,10 @@ def _build_training_job(
             f"but project '{project.name}' has task '{project.task.task_type}'."
         )
     if manifest.task is TaskType.CLASSIFICATION and arch_id.startswith("image-classification-anomalib-"):
+        if not project.task.exclusive_labels:
+            raise ValueError(
+                "Anomalib classification models require a multiclass classification project with exclusive labels."
+            )
         validate_anomaly_label_names([label.name for label in project.task.labels])
     dataset_view_id = job_request.parameters.dataset_view_id
     dataset_view_name = (

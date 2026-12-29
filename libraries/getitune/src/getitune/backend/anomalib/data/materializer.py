@@ -19,6 +19,7 @@ Normal/Anomaly contract.
 
 from __future__ import annotations
 
+import hashlib
 import json
 import logging
 import shutil
@@ -35,7 +36,7 @@ from getitune.backend.anomalib.labels import resolve_normal_anomaly_indices
 
 logger = logging.getLogger(__name__)
 
-_MATERIALIZER_VERSION = 1
+_MATERIALIZER_VERSION = 2
 
 
 @dataclass
@@ -135,6 +136,53 @@ def resolve_label_names(data: object) -> list[str]:
         "Expected a DataModule/dataset exposing label_info.label_names."
     )
     raise ValueError(msg)
+
+
+def _hash_fingerprint_value(hasher: hashlib._Hash, value: object) -> None:
+    if value is None:
+        hasher.update(b"<none>")
+        return
+    if isinstance(value, torch.Tensor):
+        array = value.detach().cpu().numpy()
+    elif isinstance(value, Image.Image):
+        array = np.asarray(value)
+    elif isinstance(value, np.ndarray):
+        array = value
+    elif isinstance(value, (list, tuple)):
+        hasher.update(f"seq:{len(value)}".encode())
+        for element in value:
+            _hash_fingerprint_value(hasher, element)
+        return
+    else:
+        hasher.update(repr(value).encode())
+        return
+
+    if array.dtype == object:
+        hasher.update(f"obj:{array.shape}".encode())
+        for element in array.reshape(-1):
+            _hash_fingerprint_value(hasher, element)
+        return
+    contiguous = np.ascontiguousarray(array)
+    hasher.update(f"{contiguous.dtype}:{contiguous.shape}:".encode())
+    hasher.update(contiguous.tobytes())
+
+
+def _dataset_content_fingerprint(split_datasets: Mapping[str, object | None]) -> str:
+    """Fingerprint labels, masks, and polygons so edited datasets don't reuse stale PNGs."""
+    hasher = hashlib.sha256()
+    for split in ("train", "val", "test"):
+        dataset = split_datasets.get(split)
+        hasher.update(f"split:{split}:{_split_length(dataset)}".encode())
+        if dataset is None:
+            continue
+        for item in _iter_split_items(dataset):
+            hasher.update(f"label:{_extract_item_label(item)}".encode())
+            for names in (("masks", "mask", "gt_mask"), ("polygons", "polygon")):
+                value = _get_item_value(item, names)
+                if value is not None:
+                    hasher.update(names[0].encode())
+                    _hash_fingerprint_value(hasher, value)
+    return hasher.hexdigest()
 
 
 def _find_split_dataset(data: object, split: str) -> object | None:
@@ -330,7 +378,7 @@ def _try_reuse(
         return None
     if stored.get("version") != expected["version"]:
         return None
-    for key in ("task", "label_names", "is_fit_only", "split_lengths", "data_root"):
+    for key in ("task", "label_names", "is_fit_only", "split_lengths", "data_root", "content_fingerprint"):
         if key in expected and stored.get(key) != expected.get(key):
             return None
 
@@ -447,6 +495,7 @@ def materialize_dataset(
         "is_fit_only": bool(is_fit_only),
         "split_lengths": split_lengths,
         "data_root": str(getattr(data, "data_root", "") or ""),
+        "content_fingerprint": _dataset_content_fingerprint(split_datasets),
     }
 
     if reuse:
@@ -798,6 +847,7 @@ def materialize_anomaly_dataset(
         "is_fit_only": bool(is_fit_only),
         "split_lengths": split_lengths,
         "data_root": str(getattr(data, "data_root", "") or ""),
+        "content_fingerprint": _dataset_content_fingerprint(split_datasets),
     }
 
     if reuse:
