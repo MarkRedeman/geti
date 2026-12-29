@@ -116,6 +116,9 @@ ultralytics = [
     # Imported by ultralytics.trackers, which otherwise pip-installs it at import time.
     "lap>=0.5.12",
 ]
+anomalib = [
+    "anomalib[openvino]>=2.9,<3",
+]
 
 docs = [
     "furo",
