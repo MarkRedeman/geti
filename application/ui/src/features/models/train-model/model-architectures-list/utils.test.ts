@@ -69,6 +69,26 @@ describe('getAccuracyMetric', () => {
         expect(result).toEqual({ label: 'mAP50 on COCO', value: 72.1 });
     });
 
+    it('returns Image AUROC for anomaly detection architectures', () => {
+        const modelArchitecture = getMockedModelArchitecture({
+            task: 'anomaly_detection',
+            stats: {
+                gigaflops: 10,
+                trainable_parameters: 5,
+                benchmark_metrics: {
+                    imagenet_top1_accuracy: null,
+                    coco_map_50_95: null,
+                    coco_map_50: null,
+                    image_auroc: 98.7,
+                },
+            },
+        });
+
+        const result = getAccuracyMetric(modelArchitecture, t);
+
+        expect(result).toEqual({ label: 'Image AUROC', value: 98.7 });
+    });
+
     it('returns undefined when no accuracy metrics are available', () => {
         const modelArchitecture = getMockedModelArchitecture({
             task: 'detection',

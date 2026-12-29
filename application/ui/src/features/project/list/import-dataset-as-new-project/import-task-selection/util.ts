@@ -5,12 +5,14 @@ import type { AnnotationType, TaskType } from '@/api/types';
 
 export const TASK_SELECTION_FORM_ID = 'task-selection-form';
 
-export const getAllowedTaskTypes = (annotationType: AnnotationType | undefined): TaskType[] => {
+export const getAllowedTaskTypes = (annotationType: AnnotationType | undefined, isGetiFormat = false): TaskType[] => {
     if (annotationType === 'label') {
-        return ['classification'];
+        return isGetiFormat ? ['classification', 'anomaly_detection'] : ['classification'];
     }
 
-    return ['classification', 'detection', 'instance_segmentation'];
+    return isGetiFormat
+        ? ['classification', 'detection', 'instance_segmentation', 'anomaly_detection']
+        : ['classification', 'detection', 'instance_segmentation'];
 };
 
 export const getRecommendedTaskType = (annotationType: AnnotationType | undefined): TaskType | undefined => {

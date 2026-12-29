@@ -88,6 +88,16 @@ describe('useUploadFiles', () => {
         expect(result.current.filesForLabelAssignment).toEqual([]);
     });
 
+    it('asks for labels before uploading regular images in an anomaly detection project', async () => {
+        const { result, uploadedIds } = await renderUploadFiles('anomaly_detection');
+        const files = [getFile('photo.png')];
+
+        await act(() => result.current.uploadFiles(files));
+
+        expect(uploadedIds).toEqual([]);
+        expect(result.current.filesForLabelAssignment).toEqual(files);
+    });
+
     it('ignores an empty selection', async () => {
         const { result, uploadedIds } = await renderUploadFiles('classification');
 

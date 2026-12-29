@@ -14,7 +14,7 @@ import {
 import type { TaskType } from '@/api/types';
 import { useProject } from 'hooks/api/project.hook';
 
-import { isClassificationTask, isSegmentationTask } from '../../shared/task-type-guards';
+import { isAnomalyDetectionTask, isClassificationTask, isSegmentationTask } from '../../shared/task-type-guards';
 import type { ToolType } from './tool-type';
 
 type ToolContextValue = {
@@ -39,7 +39,7 @@ export const getDefaultTool = (taskType: TaskType | null): ToolType | null => {
         return null;
     }
 
-    if (isSegmentationTask(taskType)) {
+    if (isSegmentationTask(taskType) || isAnomalyDetectionTask(taskType)) {
         return 'polygon';
     }
 

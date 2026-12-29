@@ -615,6 +615,7 @@
             "detection": "Deteksi objek",
             "classification": "Klasifikasi",
             "instanceSegmentation": "Segmentasi instans",
+            "anomalyDetection": "Anomaly detection",
             "multiLabelClassification": "Klasifikasi multilabel",
             "recommended": "{{taskType}} (Direkomendasikan)"
         },
@@ -683,6 +684,12 @@
                     "description": "Kategorikan seluruh gambar berdasarkan isinya",
                     "advice": "Cocok untuk: Penyaringan, Moderasi Konten",
                     "verb": "diklasifikasikan"
+                },
+                "anomalyDetection": {
+                    "title": "Anomaly Detection",
+                    "description": "Detect unusual regions and identify anomalous images",
+                    "advice": "Best for: Quality inspection, Defect detection",
+                    "verb": "detect anomalies"
                 }
             },
             "classificationType": {
@@ -941,7 +948,11 @@
                 "metrics": {
                     "top1AccOnImageNet": "Akurasi Top-1 pada ImageNet",
                     "mapOnCoco": "mAP pada COCO",
-                    "map50OnCoco": "mAP50 pada COCO"
+                    "map50OnCoco": "mAP50 pada COCO",
+                    "imageAuroc": "Image AUROC",
+                    "pixelAuroc": "Pixel AUROC",
+                    "imageF1": "Image F1",
+                    "pixelF1": "Pixel F1"
                 },
                 "card": {
                     "numberOfParameters": "Jumlah parameter: {{count}} juta",

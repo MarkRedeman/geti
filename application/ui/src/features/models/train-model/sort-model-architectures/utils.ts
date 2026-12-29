@@ -25,7 +25,13 @@ const getAccuracyMetricBasedOnTask = ({ stats }: ModelArchitectureWithPerformanc
     const benchmarkMetrics = stats?.benchmark_metrics;
 
     return (
-        benchmarkMetrics?.imagenet_top1_accuracy ?? benchmarkMetrics?.coco_map_50_95 ?? benchmarkMetrics?.coco_map_50
+        benchmarkMetrics?.imagenet_top1_accuracy ??
+        benchmarkMetrics?.coco_map_50_95 ??
+        benchmarkMetrics?.coco_map_50 ??
+        benchmarkMetrics?.image_auroc ??
+        benchmarkMetrics?.pixel_auroc ??
+        benchmarkMetrics?.image_f1 ??
+        benchmarkMetrics?.pixel_f1
     );
 };
 

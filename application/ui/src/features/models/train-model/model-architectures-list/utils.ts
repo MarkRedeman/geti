@@ -13,6 +13,10 @@ const getAccuracyMetricLabels = (t: TranslateFn): Partial<Record<BenchmarkMetric
     imagenet_top1_accuracy: t('models.training.architectures.metrics.top1AccOnImageNet'),
     coco_map_50_95: t('models.training.architectures.metrics.mapOnCoco'),
     coco_map_50: t('models.training.architectures.metrics.map50OnCoco'),
+    image_auroc: t('models.training.architectures.metrics.imageAuroc'),
+    pixel_auroc: t('models.training.architectures.metrics.pixelAuroc'),
+    image_f1: t('models.training.architectures.metrics.imageF1'),
+    pixel_f1: t('models.training.architectures.metrics.pixelF1'),
 });
 
 export const getAccuracyMetric = (modelArchitecture: ModelArchitecture, t: TranslateFn): AccuracyMetric | undefined => {

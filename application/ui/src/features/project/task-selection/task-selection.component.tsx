@@ -16,6 +16,7 @@ export const MAP_TASK_TYPE_TO_VERB_KEY = {
     detection: 'project.create.tasks.detection.verb',
     instance_segmentation: 'project.create.tasks.instanceSegmentation.verb',
     classification: 'project.create.tasks.classification.verb',
+    anomaly_detection: 'project.create.tasks.anomalyDetection.verb',
 } as const satisfies Record<TaskType, string>;
 
 const getTaskOptions = (t: TranslateFn): TaskOption[] => [
@@ -48,6 +49,16 @@ const getTaskOptions = (t: TranslateFn): TaskOption[] => [
         advice: t('project.create.tasks.classification.advice'),
         verb: t('project.create.tasks.classification.verb'),
         value: 'classification',
+    },
+    {
+        id: 'anomaly_detection_task',
+        imageSrc: Segmentation,
+        title: t('project.create.tasks.anomalyDetection.title'),
+        ariaLabel: 'Anomaly Detection',
+        description: t('project.create.tasks.anomalyDetection.description'),
+        advice: t('project.create.tasks.anomalyDetection.advice'),
+        verb: t('project.create.tasks.anomalyDetection.verb'),
+        value: 'anomaly_detection',
     },
 ];
 
@@ -102,7 +113,7 @@ export const TaskSelection = ({ selectedTask, setSelectedTask }: TaskSelectionPr
             >
                 <Grid
                     columns={
-                        'repeat(3, minmax(min(100%, var(--spectrum-global-dimension-size-3600)), ' +
+                        'repeat(4, minmax(min(100%, var(--spectrum-global-dimension-size-3600)), ' +
                         'var(--spectrum-global-dimension-size-4600)))'
                     }
                     gap={'size-300'}

@@ -1,7 +1,7 @@
 // Copyright (C) 2025 Intel Corporation
 // SPDX-License-Identifier: Apache-2.0
 
-import { FormEvent, useState } from 'react';
+import { FormEvent, useMemo, useState } from 'react';
 
 import type { Label, Project, TaskType } from '@/api/types';
 import { useTranslation } from '@/i18n';
@@ -10,8 +10,9 @@ import { useCreateProject } from 'hooks/api/project.hook';
 import { useNavigate } from 'react-router';
 
 import { paths } from '../../../constants/paths';
+import { createDefaultAnomalyLabels } from '../../../shared/anomaly';
 import { PROJECT_NAME_MAX_LENGTH, validateProjectName } from '../../../shared/project-name-validator';
-import { isClassificationTask } from '../../../shared/task-type-guards';
+import { isAnomalyDetectionTask, isClassificationTask } from '../../../shared/task-type-guards';
 import { LabelSelection } from '../label-selection/label-selection.component';
 import { MAP_TASK_TYPE_TO_VERB_KEY, TaskSelection } from '../task-selection/task-selection.component';
 import {
@@ -30,6 +31,7 @@ export const CreateProjectForm = ({ projects }: CreateProjectFormProps) => {
     const { t } = useTranslation();
     const [selectedTask, setSelectedTask] = useState<TaskType | null>(null);
     const [labels, setLabels] = useState<Label[]>([]);
+    const defaultAnomalyLabels = useMemo(() => createDefaultAnomalyLabels(), []);
     const [name, setName] = useState<string>(() =>
         generateUniqueProjectName(
             projects.map((project) => project.name),
@@ -54,13 +56,15 @@ export const CreateProjectForm = ({ projects }: CreateProjectFormProps) => {
           );
 
     const isSingleLabelClassification = isClassificationTask(selectedTask) && classificationTaskType === 'single-label';
-    const needsMinimumNumberOfLabels = isSingleLabelClassification && labels.length < 2;
+    const isAnomalyDetection = isAnomalyDetectionTask(selectedTask);
+    const effectiveLabels = isAnomalyDetection ? defaultAnomalyLabels : labels;
+    const needsMinimumNumberOfLabels = isSingleLabelClassification && effectiveLabels.length < 2;
 
     const isCreateProjectDisabled =
         isSubmitting ||
         selectedTask === null ||
         validationErrorMessage !== undefined ||
-        labels.length === 0 ||
+        effectiveLabels.length === 0 ||
         needsMinimumNumberOfLabels;
 
     const createProject = (e: FormEvent) => {
@@ -79,7 +83,7 @@ export const CreateProjectForm = ({ projects }: CreateProjectFormProps) => {
                     task: {
                         task_type: selectedTask,
                         exclusive_labels: isSingleLabelClassification,
-                        labels,
+                        labels: effectiveLabels,
                     },
                     name,
                 },
@@ -134,7 +138,7 @@ export const CreateProjectForm = ({ projects }: CreateProjectFormProps) => {
                         />
                     )}
 
-                    {selectedTask !== null && (
+                    {selectedTask !== null && !isAnomalyDetection && (
                         <Flex direction={'column'} alignItems={'center'} gap={'size-350'}>
                             <Flex>
                                 <Text UNSAFE_className={classes.objectsToLearnTitle}>

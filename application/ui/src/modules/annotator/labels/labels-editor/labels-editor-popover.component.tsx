@@ -17,16 +17,18 @@ const POPOVER_OFFSET_ALIGNMENT = 8;
 type LabelsEditorPopoverProps = {
     isClassification?: boolean;
     isMultiLabel?: boolean;
+    isAnomalyDetection?: boolean;
     hasLabels: boolean;
 };
 
 export const LabelsEditorPopover = ({
     isClassification = false,
     isMultiLabel = false,
+    isAnomalyDetection = false,
     hasLabels,
 }: LabelsEditorPopoverProps) => {
     const { t } = useTranslation();
-    const { deleteLabel } = useLabels({ isClassification, isMultiLabel });
+    const { deleteLabel } = useLabels({ isClassification, isMultiLabel, isAnomalyDetection });
 
     const popoverState = useOverlayTriggerState({});
     const deleteDialogState = useOverlayTriggerState({});
@@ -83,6 +85,7 @@ export const LabelsEditorPopover = ({
                 <LabelsEditor
                     isClassification={isClassification}
                     isMultiLabel={isMultiLabel}
+                    isAnomalyDetection={isAnomalyDetection}
                     onRequestDeleteLabel={handleRequestDeleteLabel}
                     autoCreateNewLabel={!hasLabels}
                 />

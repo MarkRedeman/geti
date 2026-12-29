@@ -29,6 +29,7 @@ export const getFormatOptions = (task: Task) => {
             { label: 'YOLO', value: 'yolo' },
             { label: 'COCO', value: 'coco' },
         ],
+        anomaly_detection: [{ label: 'Geti', value: 'geti' }],
     };
 
     return options[task.task_type];

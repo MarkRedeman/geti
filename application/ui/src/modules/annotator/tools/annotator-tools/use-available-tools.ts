@@ -1,6 +1,7 @@
 // Copyright (C) 2025-2026 Intel Corporation
 // SPDX-License-Identifier: Apache-2.0
 
+import type { TaskType } from '@/api/types';
 import { MagneticLasso } from '@/assets/icons';
 import {
     BoundingBoxImg,
@@ -108,7 +109,7 @@ export const useTaskTools = (): ToolConfig[] => {
 
     const ssimTools = FEATURE_FLAGS.SSIM_TOOL ? [ssimToolConfig] : [];
 
-    const taskToolConfig: Record<string, ToolConfig[]> = {
+    const taskToolConfig: Record<TaskType, ToolConfig[]> = {
         classification: [],
         detection: [selectionToolConfig, boundingBoxToolConfig, autoSegmentationDetectionConfig, ...ssimTools],
         instance_segmentation: [
@@ -118,6 +119,7 @@ export const useTaskTools = (): ToolConfig[] => {
             autoSegmentationConfig,
             ...ssimTools,
         ],
+        anomaly_detection: [selectionToolConfig, polygonToolConfig, magneticLassoToolConfig],
     };
 
     return taskToolConfig[taskType];

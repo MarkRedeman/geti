@@ -18,6 +18,7 @@ import classes from './labels-editor.module.scss';
 type LabelsEditorProps = {
     isClassification?: boolean;
     isMultiLabel?: boolean;
+    isAnomalyDetection?: boolean;
     onRequestDeleteLabel: (label: Label) => void;
     autoCreateNewLabel?: boolean;
 };
@@ -25,6 +26,7 @@ type LabelsEditorProps = {
 export const LabelsEditor = ({
     isClassification = false,
     isMultiLabel = false,
+    isAnomalyDetection = false,
     onRequestDeleteLabel,
     autoCreateNewLabel = false,
 }: LabelsEditorProps) => {
@@ -40,6 +42,7 @@ export const LabelsEditor = ({
     } = useLabels({
         isClassification,
         isMultiLabel,
+        isAnomalyDetection,
     });
 
     const projectId = useProjectIdentifier();

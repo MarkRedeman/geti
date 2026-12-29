@@ -10,6 +10,7 @@ export const MAP_PROJECT_TYPE_TO_TITLE_KEY = {
     detection: 'project.taskTypes.detection',
     classification: 'project.taskTypes.classification',
     instance_segmentation: 'project.taskTypes.instanceSegmentation',
+    anomaly_detection: 'project.taskTypes.anomalyDetection',
 } as const satisfies Record<TaskType, string>;
 
 export const getProjectTypeTitle = (task: Task | undefined, t: TranslateFn): string | undefined => {

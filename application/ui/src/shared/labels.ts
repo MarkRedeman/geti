@@ -8,7 +8,7 @@ import { useTranslation, type TranslateFn } from '@/i18n';
 import { useProject } from 'hooks/api/project.hook';
 import { negate } from 'lodash-es';
 
-import { isClassificationTask } from './task-type-guards';
+import { isAnomalyDetectionTask, isClassificationTask } from './task-type-guards';
 import type { AnnotationLabel, AnnotationLabelRef } from './types';
 
 export const EMPTY_LABEL_ID = 'empty-label';
@@ -17,6 +17,10 @@ export const isEmptyLabel = <T extends { id: string }>({ id }: T): boolean => id
 export const isNonEmptyLabel = negate(isEmptyLabel);
 
 const getEmptyLabel = (taskType: TaskType, exclusiveLabels: boolean, t: TranslateFn): Label | null => {
+    if (isAnomalyDetectionTask(taskType)) {
+        return null;
+    }
+
     if (isClassificationTask(taskType)) {
         const isMultiLabel = exclusiveLabels === false;
 

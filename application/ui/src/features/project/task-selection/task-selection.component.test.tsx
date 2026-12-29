@@ -18,10 +18,12 @@ describe('TaskSelection', () => {
         expect(screen.getByLabelText('Task option: Object Detection')).toBeInTheDocument();
         expect(screen.getByLabelText('Task option: Instance Segmentation')).toBeInTheDocument();
         expect(screen.getByLabelText('Task option: Image Classification')).toBeInTheDocument();
+        expect(screen.getByLabelText('Task option: Anomaly Detection')).toBeInTheDocument();
 
         expect(screen.getByText('Best for: Counting, Tracking')).toBeInTheDocument();
         expect(screen.getByText('Best for: Measurement, Odd shapes')).toBeInTheDocument();
         expect(screen.getByText('Best for: Filtering, Content Moderation')).toBeInTheDocument();
+        expect(screen.getByText('Best for: Quality inspection, Defect detection')).toBeInTheDocument();
     });
 
     it('selects the first task by default', () => {
@@ -49,5 +51,14 @@ describe('TaskSelection', () => {
         fireEvent.click(classRadio);
 
         expect(mockSetSelectedTask).toHaveBeenCalledWith('classification');
+    });
+
+    it('selects anomaly detection task', () => {
+        const mockSetSelectedTask = rs.fn();
+        render(<App setSelectedTask={mockSetSelectedTask} />);
+
+        fireEvent.click(screen.getByLabelText('Task option: Anomaly Detection'));
+
+        expect(mockSetSelectedTask).toHaveBeenCalledWith('anomaly_detection');
     });
 });

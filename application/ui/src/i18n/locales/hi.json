@@ -615,6 +615,7 @@
             "detection": "ऑब्जेक्ट पहचानना",
             "classification": "पूरी छवि पर लेबल लगाना",
             "instanceSegmentation": "हर ऑब्जेक्ट की सीमा पहचानना",
+            "anomalyDetection": "Anomaly detection",
             "multiLabelClassification": "छवि पर कई लेबल लगाना",
             "recommended": "{{taskType}} (सुझाया गया)"
         },
@@ -683,6 +684,12 @@
                     "description": "छवि में क्या है, उसके आधार पर पूरी छवि पर लेबल लगाएँ",
                     "advice": "उपयोग: छवियाँ छाँटना और अनुचित सामग्री पहचानना",
                     "verb": "पूरी छवि पर लेबल लगाना"
+                },
+                "anomalyDetection": {
+                    "title": "Anomaly Detection",
+                    "description": "Detect unusual regions and identify anomalous images",
+                    "advice": "Best for: Quality inspection, Defect detection",
+                    "verb": "detect anomalies"
                 }
             },
             "classificationType": {
@@ -941,7 +948,11 @@
                 "metrics": {
                     "top1AccOnImageNet": "ImageNet पर Top-1 सटीकता",
                     "mapOnCoco": "COCO पर mAP",
-                    "map50OnCoco": "COCO पर mAP50"
+                    "map50OnCoco": "COCO पर mAP50",
+                    "imageAuroc": "Image AUROC",
+                    "pixelAuroc": "Pixel AUROC",
+                    "imageF1": "Image F1",
+                    "pixelF1": "Pixel F1"
                 },
                 "card": {
                     "numberOfParameters": "पैरामीटर की संख्या: {{count}} मिलियन",

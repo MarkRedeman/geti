@@ -12,6 +12,7 @@ import { useStagedDataset } from 'hooks/api/staged-dataset.hook';
 import { useImportDatasetAsNewProject } from 'hooks/storage/use-import-dataset-as-new-project.hook';
 import { isNil, isString } from 'lodash-es';
 
+import { ANOMALY_LABEL_NAMES } from '../../../../../shared/anomaly';
 import { useImportDatasetDialog } from '../../../providers/import-dataset-dialog-provider.component';
 import { LABEL_MAPPING_FORM_ID } from './util';
 
@@ -32,9 +33,11 @@ const useFormConfig = (stagedDatasetId: string) => {
     const importEntry = getImportEntry(stagedDatasetId);
     const importDatasetJobMutation = useSubmitJob();
 
+    const isAnomalyDetection = importEntry?.project?.task_type === 'anomaly_detection';
+
     return useActionState<FormValues, FormData>(async (_prevState, formData) => {
         const filters = {
-            labels: formData.getAll('labels').filter(isString),
+            labels: isAnomalyDetection ? [...ANOMALY_LABEL_NAMES] : formData.getAll('labels').filter(isString),
             include_unannotated: formData.get('include_unannotated') === 'on',
         };
 
@@ -67,6 +70,9 @@ const useFormConfig = (stagedDatasetId: string) => {
 export const ImportLabelMapping = ({ stagedDatasetId }: LabelMappingProps) => {
     const { t } = useTranslation();
     const { data: stagedDataset } = useStagedDataset(stagedDatasetId);
+    const { getImportEntry } = useImportDatasetAsNewProject();
+    const importEntry = getImportEntry(stagedDatasetId);
+    const isAnomalyDetection = importEntry?.project?.task_type === 'anomaly_detection';
 
     const [formState, submitAction] = useFormConfig(stagedDatasetId);
 
@@ -104,14 +110,18 @@ export const ImportLabelMapping = ({ stagedDatasetId }: LabelMappingProps) => {
 
             <View padding={'size-200'} borderRadius={'regular'} backgroundColor={'gray-75'}>
                 <Form id={LABEL_MAPPING_FORM_ID} validationBehavior='native' action={submitAction}>
-                    <MultiSelectList
-                        name='labels'
-                        label={t('dataset.import.labelMapping.datasetLabelsColumn')}
-                        ariaLabel='Dataset labels'
-                        maxHeight='size-2000'
-                        defaultSelectedKeys={new Set(datasetLabels.map((label) => label))}
-                        items={datasetLabels.map((label) => ({ id: label, name: label }))}
-                    />
+                    {isAnomalyDetection ? (
+                        <></>
+                    ) : (
+                        <MultiSelectList
+                            name='labels'
+                            label={t('dataset.import.labelMapping.datasetLabelsColumn')}
+                            ariaLabel='Dataset labels'
+                            maxHeight='size-2000'
+                            defaultSelectedKeys={new Set(datasetLabels.map((label) => label))}
+                            items={datasetLabels.map((label) => ({ id: label, name: label }))}
+                        />
+                    )}
 
                     <Divider size='S' marginTop={'size-200'} />
 

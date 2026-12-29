@@ -9,7 +9,7 @@ import { Tag } from '@geti-ui/ui/icons';
 import { useProject } from 'hooks/api/project.hook';
 import { isEmpty } from 'lodash-es';
 
-import { isClassificationTask } from '../../../../shared/task-type-guards';
+import { isAnomalyDetectionTask, isClassificationTask } from '../../../../shared/task-type-guards';
 import { BulkSelectedMediaLabelsAssignmentDialog } from '../bulk-labels-assignment/bulk-selected-media-labels-assignment-dialog.component';
 
 type AssignLabelProps = {
@@ -19,7 +19,8 @@ type AssignLabelProps = {
 export const AssignLabel = ({ selectedImagesIds }: AssignLabelProps) => {
     const { t } = useTranslation();
     const { data: project } = useProject();
-    const isClassification = isClassificationTask(project.task.task_type);
+    const isClassification =
+        isClassificationTask(project.task.task_type) || isAnomalyDetectionTask(project.task.task_type);
     const [isVisible, setIsVisible] = useState<boolean>(false);
 
     if (isClassification && !isEmpty(selectedImagesIds)) {

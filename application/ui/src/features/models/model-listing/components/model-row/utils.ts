@@ -4,14 +4,22 @@
 import type { Evaluation, Metric, Model, TaskType } from '@/api/types';
 import type { TranslateFn } from '@/i18n';
 
-import { isClassificationTask } from '../../../../../shared/task-type-guards';
+import { isAnomalyDetectionTask, isClassificationTask } from '../../../../../shared/task-type-guards';
 
 export const getModelEvaluations = (model: Model): Evaluation[] => {
     return model.variants.flatMap((variant) => variant.evaluations);
 };
 
 const getDefaultPerformanceMetricName = (taskType: TaskType | null): string => {
-    return isClassificationTask(taskType) ? 'Accuracy' : 'mAP';
+    if (isClassificationTask(taskType)) {
+        return 'Accuracy';
+    }
+
+    if (isAnomalyDetectionTask(taskType)) {
+        return 'image_auroc';
+    }
+
+    return 'mAP';
 };
 
 // Acronyms such as mAP and mAR are shown as the API returns them.

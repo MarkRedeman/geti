@@ -615,6 +615,7 @@
             "detection": "Objekterkennung",
             "classification": "Klassifizierung",
             "instanceSegmentation": "Instanzsegmentierung",
+            "anomalyDetection": "Anomaly detection",
             "multiLabelClassification": "Klassifizierung mit mehreren Klassen pro Bild",
             "recommended": "{{taskType}} (empfohlen)"
         },
@@ -683,6 +684,12 @@
                     "description": "Ganze Bilder einer oder mehreren Klassen zuordnen, z. B. „in Ordnung“ oder „defekt“.",
                     "advice": "Bildklassifizierung, z. B. zum Unterscheiden von Tierarten",
                     "verb": "klassifizieren"
+                },
+                "anomalyDetection": {
+                    "title": "Anomaly Detection",
+                    "description": "Detect unusual regions and identify anomalous images",
+                    "advice": "Best for: Quality inspection, Defect detection",
+                    "verb": "detect anomalies"
                 }
             },
             "classificationType": {
@@ -941,7 +948,11 @@
                 "metrics": {
                     "top1AccOnImageNet": "Top-1-Genauigkeit auf ImageNet",
                     "mapOnCoco": "mAP auf COCO",
-                    "map50OnCoco": "mAP50 auf COCO"
+                    "map50OnCoco": "mAP50 auf COCO",
+                    "imageAuroc": "Image AUROC",
+                    "pixelAuroc": "Pixel AUROC",
+                    "imageF1": "Image F1",
+                    "pixelF1": "Pixel F1"
                 },
                 "card": {
                     "numberOfParameters": "Parameter (Millionen): {{count}}",

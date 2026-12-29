@@ -97,6 +97,22 @@ describe('ExportDatasetConfig', () => {
         expect(screen.getByRole('radio', { name: 'YOLO' })).toBeVisible();
     });
 
+    it('shows only the GETI export option for anomaly_detection task', async () => {
+        renderApp(
+            getMockedProject({
+                task: { exclusive_labels: false, task_type: 'anomaly_detection' },
+            })
+        );
+
+        expect(await screen.findByText('Export dataset')).toBeVisible();
+        expect(screen.getByRole('radio', { name: 'Geti' })).toBeVisible();
+        expect(screen.getByRole('radio', { name: 'Geti' })).toBeChecked();
+        expect(screen.queryByRole('radio', { name: 'COCO' })).not.toBeInTheDocument();
+        expect(screen.queryByRole('radio', { name: 'VOC' })).not.toBeInTheDocument();
+        expect(screen.queryByRole('radio', { name: 'YOLO' })).not.toBeInTheDocument();
+        expect(screen.queryByText(VIDEO_WARNING)).not.toBeInTheDocument();
+    });
+
     it('does not show the video export warning when the default Geti format is selected', async () => {
         renderApp(getMockedProject({ task: { exclusive_labels: true, task_type: 'instance_segmentation' } }));
 

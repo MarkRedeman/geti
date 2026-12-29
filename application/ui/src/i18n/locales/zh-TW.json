@@ -615,6 +615,7 @@
             "detection": "物件偵測",
             "classification": "影像分類",
             "instanceSegmentation": "實例分割",
+            "anomalyDetection": "Anomaly detection",
             "multiLabelClassification": "多標籤分類",
             "recommended": "{{taskType}}（建議）"
         },
@@ -683,6 +684,12 @@
                     "description": "根據圖片內容對整張圖片進行分類",
                     "advice": "最適用於：篩選、內容審核",
                     "verb": "分類"
+                },
+                "anomalyDetection": {
+                    "title": "Anomaly Detection",
+                    "description": "Detect unusual regions and identify anomalous images",
+                    "advice": "Best for: Quality inspection, Defect detection",
+                    "verb": "detect anomalies"
                 }
             },
             "classificationType": {
@@ -941,7 +948,11 @@
                 "metrics": {
                     "top1AccOnImageNet": "ImageNet Top-1 準確率",
                     "mapOnCoco": "COCO mAP",
-                    "map50OnCoco": "COCO mAP50"
+                    "map50OnCoco": "COCO mAP50",
+                    "imageAuroc": "Image AUROC",
+                    "pixelAuroc": "Pixel AUROC",
+                    "imageF1": "Image F1",
+                    "pixelF1": "Pixel F1"
                 },
                 "card": {
                     "numberOfParameters": "參數量：{{count}} M",

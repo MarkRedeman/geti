@@ -21,13 +21,19 @@ import { useUpdateLabel } from './api/use-update-label.hook';
 type UseLabelsOptions = {
     isClassification?: boolean;
     isMultiLabel?: boolean;
+    isAnomalyDetection?: boolean;
 };
 
-export const useLabels = ({ isClassification = false, isMultiLabel = false }: UseLabelsOptions = {}) => {
+export const useLabels = ({
+    isClassification = false,
+    isMultiLabel = false,
+    isAnomalyDetection = false,
+}: UseLabelsOptions = {}) => {
     const { selectedAnnotations } = useSelectedAnnotations();
     const { selectedLabelId, setSelectedLabelId, labels } = useAnnotatorLabels();
     const { annotations } = useAnnotations();
-    const { addAnnotations, updateAnnotations, addAnnotationWithEmptyLabel } = useAnnotationCommands();
+    const { addAnnotations, updateAnnotations, deleteAnnotations, addAnnotationWithEmptyLabel } =
+        useAnnotationCommands();
 
     const project = useProject();
     const projectId = useProjectIdentifier();
@@ -83,6 +89,22 @@ export const useLabels = ({ isClassification = false, isMultiLabel = false }: Us
         }
     };
 
+    const toggleAnomalyLabel = (label: Label) => {
+        const fullImageAnnotation = annotations.find((annotation) => annotation.shape.type === 'full_image');
+
+        if (fullImageAnnotation === undefined) {
+            addAnnotations([{ type: 'full_image' }], [{ id: label.id }]);
+            return;
+        }
+
+        if (fullImageAnnotation.labels.some((annotationLabel) => annotationLabel.id === label.id)) {
+            deleteAnnotations([fullImageAnnotation.id]);
+            return;
+        }
+
+        updateAnnotations([{ ...fullImageAnnotation, labels: [{ id: label.id }] }]);
+    };
+
     const toggleDetectionLabel = (label: Label) => {
         if (label.id === EMPTY_LABEL_ID) {
             addAnnotationWithEmptyLabel(label);
@@ -115,7 +137,9 @@ export const useLabels = ({ isClassification = false, isMultiLabel = false }: Us
     };
 
     const toggleLabelOnAnnotations = (label: Label) => {
-        if (isClassification) {
+        if (isAnomalyDetection) {
+            toggleAnomalyLabel(label);
+        } else if (isClassification) {
             toggleClassificationLabel(label);
         } else {
             toggleDetectionLabel(label);
@@ -127,7 +151,7 @@ export const useLabels = ({ isClassification = false, isMultiLabel = false }: Us
             return false;
         }
 
-        if (isClassification) {
+        if (isAnomalyDetection || isClassification) {
             return annotations.some((annotation) => annotation.labels.some((l) => l.id === label.id));
         }
 

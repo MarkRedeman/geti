@@ -21,6 +21,17 @@ describe('useAvailableTools', () => {
         rs.mocked(useProjectTask).mockReturnValue('instance_segmentation');
     });
 
+    it('exposes selection, polygon and magnetic lasso tools for anomaly detection', () => {
+        rs.mocked(useProjectTask).mockReturnValue('anomaly_detection');
+        rs.mocked(useSelectedMediaItem).mockReturnValue({
+            mediaItem: getMockedMediaImage({ width: 1024, height: 768 }),
+        } as ReturnType<typeof useSelectedMediaItem>);
+
+        const { result } = renderHook(() => useAvailableTools());
+
+        expect(result.current.map(({ type }) => type)).toEqual(['selection', 'polygon', 'magnetic-lasso']);
+    });
+
     it('keeps smart tools enabled for a standard image within canvas limits', () => {
         rs.mocked(useSelectedMediaItem).mockReturnValue({
             mediaItem: getMockedMediaImage({ width: 1024, height: 768 }),

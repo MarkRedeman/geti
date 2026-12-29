@@ -53,6 +53,7 @@ const LabelBadge = ({ label, isSelected, onClick }: LabelBadgeProps) => {
 type LabelsProps = {
     isClassification?: boolean;
     isMultiLabel?: boolean;
+    isAnomalyDetection?: boolean;
 };
 
 type LabelHotkeyBindingProps = {
@@ -68,11 +69,12 @@ const LabelHotkeyBinding = ({ label, onTrigger }: LabelHotkeyBindingProps) => {
     return null;
 };
 
-export const Labels = ({ isClassification = false, isMultiLabel = false }: LabelsProps) => {
+export const Labels = ({ isClassification = false, isMultiLabel = false, isAnomalyDetection = false }: LabelsProps) => {
     const { t } = useTranslation();
     const { labels, hasLabels, toggleLabelOnAnnotations, isLabelActive, editableLabels } = useLabels({
         isClassification,
         isMultiLabel,
+        isAnomalyDetection,
     });
 
     const projectId = useProjectIdentifier();
@@ -116,6 +118,7 @@ export const Labels = ({ isClassification = false, isMultiLabel = false }: Label
             <LabelsEditorPopover
                 isClassification={isClassification}
                 isMultiLabel={isMultiLabel}
+                isAnomalyDetection={isAnomalyDetection}
                 hasLabels={hasLabels}
             />
         </Flex>

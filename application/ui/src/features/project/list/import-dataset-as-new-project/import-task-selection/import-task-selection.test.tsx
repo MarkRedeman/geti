@@ -82,7 +82,7 @@ describe('ImportTaskSelection', () => {
         render(<ImportTaskSelection stagedDatasetId={mockedStagedDatasetId} />);
     };
 
-    it('shows all three task type options for bounding_box annotations', async () => {
+    it('shows all GETI task type options for bounding_box annotations', async () => {
         renderApp({ format: 'geti', taskType: 'detection', annotationType: 'bounding_box' });
 
         const listButton = await screen.findByRole('button', { name: /Task type/i });
@@ -94,9 +94,10 @@ describe('ImportTaskSelection', () => {
         expect(within(container).getByText('Object detection (Recommended)')).toBeVisible();
         expect(within(container).getByText('Classification')).toBeVisible();
         expect(within(container).getByText('Instance segmentation')).toBeVisible();
+        expect(within(container).getByText('Anomaly detection')).toBeVisible();
     });
 
-    it('shows all three task type options for polygon annotations', async () => {
+    it('shows all GETI task type options for polygon annotations', async () => {
         renderApp({ format: 'geti', taskType: 'instance_segmentation', annotationType: 'polygon' });
 
         const listButton = await screen.findByRole('button', { name: /Task type/i });
@@ -108,9 +109,10 @@ describe('ImportTaskSelection', () => {
         expect(within(container).getByText('Object detection')).toBeVisible();
         expect(within(container).getByText('Classification')).toBeVisible();
         expect(within(container).getByText('Instance segmentation (Recommended)')).toBeVisible();
+        expect(within(container).getByText('Anomaly detection')).toBeVisible();
     });
 
-    it('shows only Classification option for label annotations', async () => {
+    it('shows Classification and Anomaly detection options for GETI label annotations', async () => {
         renderApp({ format: 'geti', taskType: 'classification', annotationType: 'label' });
 
         const listButton = await screen.findByRole('button', { name: /Task type/i });
@@ -120,14 +122,22 @@ describe('ImportTaskSelection', () => {
         const container = await screen.findByRole('listbox');
 
         expect(within(container).getByText('Classification (Recommended)')).toBeVisible();
+        expect(within(container).getByText('Anomaly detection')).toBeVisible();
         expect(within(container).queryByText('Object detection')).not.toBeInTheDocument();
         expect(within(container).queryByText('Instance segmentation')).not.toBeInTheDocument();
     });
 
-    it('does not show recommended task types for non-geti format', async () => {
-        renderApp({ format: 'coco', annotationType: 'bounding_box' });
+    it('does not offer anomaly detection for non-geti format', async () => {
+        renderApp({ format: 'coco', annotationType: 'polygon' });
 
-        expect(await screen.findByRole('button', { name: /Task type/i })).toHaveTextContent(/Select task/i);
+        const listButton = await screen.findByRole('button', { name: /Task type/i });
+        expect(listButton).toBeVisible();
+        expect(listButton).toHaveTextContent(/Select task/i);
+
+        await userEvent.click(listButton);
+        const container = await screen.findByRole('listbox');
+
+        expect(within(container).queryByText('Anomaly detection')).not.toBeInTheDocument();
     });
 
     it('does not show recommended message when there is no recommended task type', async () => {

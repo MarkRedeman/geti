@@ -615,6 +615,7 @@
             "detection": "Detekcja obiektów",
             "classification": "Klasyfikacja",
             "instanceSegmentation": "Segmentacja instancji",
+            "anomalyDetection": "Anomaly detection",
             "multiLabelClassification": "Klasyfikacja wieloetykietowa",
             "recommended": "{{taskType}} (Zalecane)"
         },
@@ -689,6 +690,12 @@
                     "description": "Kategoryzuj całe obrazy na podstawie ich zawartości",
                     "advice": "Najlepsze do: filtrowania, moderacji treści",
                     "verb": "klasyfikować"
+                },
+                "anomalyDetection": {
+                    "title": "Anomaly Detection",
+                    "description": "Detect unusual regions and identify anomalous images",
+                    "advice": "Best for: Quality inspection, Defect detection",
+                    "verb": "detect anomalies"
                 }
             },
             "classificationType": {
@@ -947,7 +954,11 @@
                 "metrics": {
                     "top1AccOnImageNet": "Dokładność Top-1 na ImageNet",
                     "mapOnCoco": "mAP na COCO",
-                    "map50OnCoco": "mAP50 na COCO"
+                    "map50OnCoco": "mAP50 na COCO",
+                    "imageAuroc": "Image AUROC",
+                    "pixelAuroc": "Pixel AUROC",
+                    "imageF1": "Image F1",
+                    "pixelF1": "Pixel F1"
                 },
                 "card": {
                     "numberOfParameters": "Liczba parametrów: {{count}} mln",

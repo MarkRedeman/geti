@@ -5,6 +5,7 @@ import type { TaskType } from '@/api/types';
 import { getMockedProject } from 'mocks/mock-project';
 
 import {
+    isAnomalyDetectionTask,
     isClassificationTask,
     isDetectionTask,
     isMultiLabelClassificationTask,
@@ -16,9 +17,12 @@ describe('isClassificationTask', () => {
         expect(isClassificationTask('classification')).toBe(true);
     });
 
-    it.each(['detection', 'instance_segmentation'] satisfies TaskType[])('returns false for "%s"', (taskType) => {
-        expect(isClassificationTask(taskType)).toBe(false);
-    });
+    it.each(['detection', 'instance_segmentation', 'anomaly_detection'] satisfies TaskType[])(
+        'returns false for "%s"',
+        (taskType) => {
+            expect(isClassificationTask(taskType)).toBe(false);
+        }
+    );
 
     it('returns false for null', () => {
         expect(isClassificationTask(null)).toBe(false);
@@ -30,9 +34,12 @@ describe('isDetectionTask', () => {
         expect(isDetectionTask('detection')).toBe(true);
     });
 
-    it.each(['classification', 'instance_segmentation'] satisfies TaskType[])('returns false for "%s"', (taskType) => {
-        expect(isDetectionTask(taskType)).toBe(false);
-    });
+    it.each(['classification', 'instance_segmentation', 'anomaly_detection'] satisfies TaskType[])(
+        'returns false for "%s"',
+        (taskType) => {
+            expect(isDetectionTask(taskType)).toBe(false);
+        }
+    );
 
     it('returns false for null', () => {
         expect(isDetectionTask(null)).toBe(false);
@@ -44,12 +51,32 @@ describe('isSegmentationTask', () => {
         expect(isSegmentationTask('instance_segmentation')).toBe(true);
     });
 
-    it.each(['classification', 'detection'] satisfies TaskType[])('returns false for "%s"', (taskType) => {
-        expect(isSegmentationTask(taskType)).toBe(false);
-    });
+    it.each(['classification', 'detection', 'anomaly_detection'] satisfies TaskType[])(
+        'returns false for "%s"',
+        (taskType) => {
+            expect(isSegmentationTask(taskType)).toBe(false);
+        }
+    );
 
     it('returns false for null', () => {
         expect(isSegmentationTask(null)).toBe(false);
+    });
+});
+
+describe('isAnomalyDetectionTask', () => {
+    it('returns true for "anomaly_detection"', () => {
+        expect(isAnomalyDetectionTask('anomaly_detection')).toBe(true);
+    });
+
+    it.each(['classification', 'detection', 'instance_segmentation'] satisfies TaskType[])(
+        'returns false for "%s"',
+        (taskType) => {
+            expect(isAnomalyDetectionTask(taskType)).toBe(false);
+        }
+    );
+
+    it('returns false for null', () => {
+        expect(isAnomalyDetectionTask(null)).toBe(false);
     });
 });
 
@@ -88,6 +115,13 @@ describe('isMultiLabelClassificationTask', () => {
     it('returns false when task is instance_segmentation and exclusive_labels is true', () => {
         const task = getMockedProject({
             task: { task_type: 'instance_segmentation', exclusive_labels: true, labels: [] },
+        }).task;
+        expect(isMultiLabelClassificationTask(task)).toBe(false);
+    });
+
+    it('returns false when task is anomaly_detection and exclusive_labels is false', () => {
+        const task = getMockedProject({
+            task: { task_type: 'anomaly_detection', exclusive_labels: false, labels: [] },
         }).task;
         expect(isMultiLabelClassificationTask(task)).toBe(false);
     });

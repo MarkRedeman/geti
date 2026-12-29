@@ -86,6 +86,13 @@ export const TASK_HOTKEYS = {
     classification: {
         ...COMMON_HOTKEYS,
     },
+    anomaly_detection: {
+        polygonTool: HOTKEYS.polygonTool,
+        magneticLassoTool: HOTKEYS.magneticLassoTool,
+        ...COMMON_HOTKEYS,
+        ...SELECTION_TOOL_HOTKEY,
+        ...COPY_PASTE_HOTKEYS,
+    },
 } satisfies Record<TaskType, Record<string, string>>;
 
 /**

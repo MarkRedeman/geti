@@ -194,6 +194,67 @@ describe('Labels', () => {
         );
     });
 
+    describe('anomaly detection mode', () => {
+        it('adds a full_image annotation with the clicked label when no full_image annotation exists', async () => {
+            const user = userEvent.setup();
+            mockAnnotations.current = [{ id: 'polygon-1', labels: [{ id: 'label-2' }], shape: { type: 'polygon' } }];
+
+            render(<Labels isAnomalyDetection={true} />);
+
+            const normalButton = await screen.findByRole('button', { name: 'Label Person' });
+            await user.click(normalButton);
+
+            expect(mockAddAnnotations).toHaveBeenCalledWith([{ type: 'full_image' }], [{ id: 'label-1' }]);
+            expect(mockUpdateAnnotations).not.toHaveBeenCalled();
+        });
+
+        it('replaces the full_image label without touching polygon annotations', async () => {
+            const user = userEvent.setup();
+            mockAnnotations.current = [
+                { id: 'full-image-1', labels: [{ id: 'label-1' }], shape: { type: 'full_image' } },
+                { id: 'polygon-1', labels: [{ id: 'label-2' }], shape: { type: 'polygon' } },
+            ];
+
+            render(<Labels isAnomalyDetection={true} />);
+
+            const anomalyButton = await screen.findByRole('button', { name: 'Label Car' });
+            await user.click(anomalyButton);
+
+            expect(mockUpdateAnnotations).toHaveBeenCalledWith([
+                { ...mockAnnotations.current[0], labels: [{ id: 'label-2' }] },
+            ]);
+            expect(mockAddAnnotations).not.toHaveBeenCalled();
+        });
+
+        it('removes the full_image annotation when clicking its active label', async () => {
+            const user = userEvent.setup();
+            mockAnnotations.current = [
+                { id: 'full-image-1', labels: [{ id: 'label-1' }], shape: { type: 'full_image' } },
+                { id: 'polygon-1', labels: [{ id: 'label-2' }], shape: { type: 'polygon' } },
+            ];
+
+            render(<Labels isAnomalyDetection={true} />);
+
+            const normalButton = await screen.findByRole('button', { name: 'Label Person' });
+            await user.click(normalButton);
+
+            expect(mockDeleteAnnotations).toHaveBeenCalledWith(['full-image-1']);
+            expect(mockUpdateAnnotations).not.toHaveBeenCalled();
+        });
+
+        it('marks labels applied to any annotation as active', async () => {
+            mockAnnotations.current = [{ id: 'polygon-1', labels: [{ id: 'label-2' }], shape: { type: 'polygon' } }];
+
+            render(<Labels isAnomalyDetection={true} />);
+
+            expect(await screen.findByRole('button', { name: 'Label Car' })).toHaveAttribute('aria-pressed', 'true');
+            expect(await screen.findByRole('button', { name: 'Label Person' })).toHaveAttribute(
+                'aria-pressed',
+                'false'
+            );
+        });
+    });
+
     describe('classification mode', () => {
         it('creates full_image annotation when no annotations exist', async () => {
             const user = userEvent.setup();

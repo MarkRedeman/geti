@@ -6,7 +6,7 @@ import { useState } from 'react';
 import { useProject } from 'hooks/api/project.hook';
 
 import { isOmeFile, isVideoFile } from '../../../shared/media-file-utils';
-import { isClassificationTask } from '../../../shared/task-type-guards';
+import { isAnomalyDetectionTask, isClassificationTask } from '../../../shared/task-type-guards';
 import { useMediaUpload } from '../api/use-media-upload';
 import { useIsUploading } from '../providers/media-upload-context';
 
@@ -16,7 +16,8 @@ export const useUploadFiles = () => {
     const isUploading = useIsUploading();
 
     const [filesForLabelAssignment, setFilesForLabelAssignment] = useState<File[]>([]);
-    const isClassification = isClassificationTask(project.task.task_type);
+    const isClassification =
+        isClassificationTask(project.task.task_type) || isAnomalyDetectionTask(project.task.task_type);
 
     const handleFileUpload = async (files: File[]) => {
         if (files.length === 0) {

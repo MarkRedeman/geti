@@ -15,6 +15,10 @@ export const isSegmentationTask = (taskType: TaskType | null): boolean => {
     return taskType === 'instance_segmentation';
 };
 
+export const isAnomalyDetectionTask = (taskType: TaskType | null): boolean => {
+    return taskType === 'anomaly_detection';
+};
+
 export const isMultiLabelClassificationTask = (task: Task): boolean => {
     return isClassificationTask(task.task_type) && task.exclusive_labels === false;
 };

@@ -7,7 +7,7 @@ import type { Label } from '@/api/types';
 import { useProject } from 'hooks/api/project.hook';
 
 import { useProjectLabelsWithEmptyLabel } from '../../shared/labels';
-import { isClassificationTask } from '../../shared/task-type-guards';
+import { isAnomalyDetectionTask, isClassificationTask } from '../../shared/task-type-guards';
 
 type AnnotatorLabelsContextProps = {
     labels: Label[];
@@ -20,7 +20,14 @@ const AnnotatorLabelsContext = createContext<AnnotatorLabelsContextProps | null>
 
 const useInitialSelectedLabelId = (labels: Label[]): string | null => {
     const { data: project } = useProject();
-    const hasDefaultLabel = !isClassificationTask(project.task.task_type);
+    const taskType = project.task.task_type;
+
+    // Anomaly detection polygons must use the anomaly label, which is the second project label.
+    if (isAnomalyDetectionTask(taskType)) {
+        return labels[1]?.id ?? labels[0]?.id ?? null;
+    }
+
+    const hasDefaultLabel = !isClassificationTask(taskType);
 
     return hasDefaultLabel && labels.length > 0 ? labels[0].id : null;
 };

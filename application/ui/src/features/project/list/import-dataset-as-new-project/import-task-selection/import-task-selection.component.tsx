@@ -64,7 +64,7 @@ export const ImportTaskSelection = ({ stagedDatasetId }: ImportTaskSelectionProp
 
     const annotationType = stagedDataset?.metadata?.annotation_type;
     const isGetiFormat = stagedDataset.format === 'geti';
-    const allowedTaskTypes = getAllowedTaskTypes(annotationType);
+    const allowedTaskTypes = getAllowedTaskTypes(annotationType, isGetiFormat);
     const defaultTaskType = isGetiFormat ? getRecommendedTaskType(annotationType) : undefined;
 
     const [formState, submitAction] = useFormConfig(stagedDatasetId, defaultTaskType, allowedTaskTypes);

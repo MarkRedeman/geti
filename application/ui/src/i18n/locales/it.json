@@ -615,6 +615,7 @@
             "detection": "Rilevamento di oggetti",
             "classification": "Classificazione",
             "instanceSegmentation": "Segmentazione delle istanze",
+            "anomalyDetection": "Anomaly detection",
             "multiLabelClassification": "Classificazione multi-etichetta",
             "recommended": "{{taskType}} (Consigliato)"
         },
@@ -683,6 +684,12 @@
                     "description": "Categorizza immagini intere in base al loro contenuto",
                     "advice": "Ideale per: Filtrazione, Moderazione dei contenuti",
                     "verb": "classificare"
+                },
+                "anomalyDetection": {
+                    "title": "Anomaly Detection",
+                    "description": "Detect unusual regions and identify anomalous images",
+                    "advice": "Best for: Quality inspection, Defect detection",
+                    "verb": "detect anomalies"
                 }
             },
             "classificationType": {
@@ -941,7 +948,11 @@
                 "metrics": {
                     "top1AccOnImageNet": "Acc Top-1 su ImageNet",
                     "mapOnCoco": "mAP su COCO",
-                    "map50OnCoco": "mAP50 su COCO"
+                    "map50OnCoco": "mAP50 su COCO",
+                    "imageAuroc": "Image AUROC",
+                    "pixelAuroc": "Pixel AUROC",
+                    "imageF1": "Image F1",
+                    "pixelF1": "Pixel F1"
                 },
                 "card": {
                     "numberOfParameters": "Numero di parametri: {{count}} milioni",

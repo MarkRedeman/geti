@@ -33,7 +33,11 @@ import { Toolbar } from '../../../../modules/annotator/shell/toolbar-container/t
 import { useVideoPlayerContext } from '../../../../modules/annotator/video-player/video-player-provider.component';
 import { HOTKEYS } from '../../../../shared/hotkeys-definition';
 import { getMediaItemKey, isImage } from '../../../../shared/media-item-utils';
-import { isClassificationTask, isMultiLabelClassificationTask } from '../../../../shared/task-type-guards';
+import {
+    isAnomalyDetectionTask,
+    isClassificationTask,
+    isMultiLabelClassificationTask,
+} from '../../../../shared/task-type-guards';
 import { DeleteMediaItem } from '../../gallery/delete-media-item/delete-media-item.component';
 import { useSubmitAnnotations } from '../api/use-submit-annotations';
 import { getIsSubmitDisabled } from './is-submit-disabled';
@@ -113,6 +117,7 @@ export const SecondaryToolbar = ({
 
     const isClassification = isClassificationTask(selectedProject.task.task_type);
     const isMultiLabelClassification = isMultiLabelClassificationTask(selectedProject.task);
+    const isAnomalyDetection = isAnomalyDetectionTask(selectedProject.task.task_type);
 
     const handleDeleteItem = ([deletedItemId]: string[]) => {
         const nextItem = getItemAfterDeletion(items, deletedItemId);
@@ -163,7 +168,11 @@ export const SecondaryToolbar = ({
             {isAnnotationMode && (
                 <Toolbar.Container>
                     <Toolbar.Section>
-                        <Labels isClassification={isClassification} isMultiLabel={isMultiLabelClassification} />
+                        <Labels
+                            isClassification={isClassification}
+                            isMultiLabel={isMultiLabelClassification}
+                            isAnomalyDetection={isAnomalyDetection}
+                        />
                     </Toolbar.Section>
                 </Toolbar.Container>
             )}

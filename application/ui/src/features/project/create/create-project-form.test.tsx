@@ -152,6 +152,43 @@ describe('CreateProjectForm', () => {
         });
     });
 
+    describe('anomaly detection task', () => {
+        it('enables create button with automatic Normal and Anomaly labels and hides label selection', () => {
+            renderCreateProjectForm();
+
+            selectTask('Anomaly Detection');
+
+            expect(getCreateButton()).toBeEnabled();
+            expect(screen.queryByRole('textbox', { name: 'Create label input' })).not.toBeInTheDocument();
+        });
+
+        it('submits anomaly detection project with Normal and Anomaly labels', async () => {
+            let capturedBody: Record<string, unknown> = {};
+
+            server.use(
+                http.post('/api/projects', async ({ request }) => {
+                    capturedBody = (await request.json()) as Record<string, unknown>;
+                    return HttpResponse.json(getMockedProject());
+                })
+            );
+
+            renderCreateProjectForm();
+
+            selectTask('Anomaly Detection');
+
+            fireEvent.click(getCreateButton());
+
+            await waitFor(() => {
+                expect(capturedBody).toMatchObject({
+                    task: { task_type: 'anomaly_detection', exclusive_labels: false },
+                });
+            });
+
+            const task = capturedBody.task as { labels: { name: string }[] };
+            expect(task.labels.map(({ name }) => name)).toEqual(['Normal', 'Anomaly']);
+        });
+    });
+
     describe('project name validation', () => {
         it('disables create button when project name is empty', async () => {
             renderCreateProjectForm();

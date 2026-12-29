@@ -4,7 +4,12 @@
 import type { Project, TaskType } from '@/api/types';
 import { isEmpty } from 'lodash-es';
 
-export const TASK_TYPE_OPTIONS: TaskType[] = ['detection', 'instance_segmentation', 'classification'];
+export const TASK_TYPE_OPTIONS: TaskType[] = [
+    'detection',
+    'instance_segmentation',
+    'classification',
+    'anomaly_detection',
+];
 
 const hasTrainedModels = (project: Project): boolean => (project.model_counts?.trained_models ?? 0) > 0;
 
