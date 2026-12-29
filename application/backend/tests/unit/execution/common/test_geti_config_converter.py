@@ -423,7 +423,7 @@ class TestGetiConfigConverterConvert:
         fake_configurator_cls = MagicMock()
         fake_configurator_cls.convert.return_value = getitune_cfg
         fake_configurator_module = types.ModuleType("getitune.backend.anomalib.tools.configurator")
-        fake_configurator_module.Configurator = fake_configurator_cls
+        setattr(fake_configurator_module, "Configurator", fake_configurator_cls)
 
         with (
             patch.object(RecipeResolver, "resolve", return_value=recipe_path),

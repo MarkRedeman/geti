@@ -1,6 +1,7 @@
 # Copyright (C) 2026 Intel Corporation
 # SPDX-License-Identifier: Apache-2.0
 
+from typing import Any
 from uuid import uuid4
 
 import numpy as np
@@ -12,8 +13,8 @@ from app.datumaro_converter import AnomalyDetectionImportExportSample
 from app.models import AnnotationType
 
 
-def _sample(**kwargs) -> AnomalyDetectionImportExportSample:
-    defaults = {
+def _sample(**kwargs: Any) -> AnomalyDetectionImportExportSample:
+    defaults: dict[str, Any] = {
         "id": str(uuid4()),
         "media": LazyImage("image.jpg"),
         "media_info": MediaInfo(100, 100),

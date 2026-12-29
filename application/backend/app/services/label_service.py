@@ -139,12 +139,10 @@ class LabelService(BaseSessionManagedService):
                     "labels cannot be added or removed."
                 )
             edits_by_id = {label_to_edit.id: label_to_edit for label_to_edit in labels_to_edit}
-            resulting_names = [
-                edits_by_id[label_id].new_name
-                if label_id in edits_by_id and edits_by_id[label_id].new_name is not None
-                else label.name
-                for label_id, label in existing_labels.items()
-            ]
+            resulting_names: list[str] = []
+            for label_id, label in existing_labels.items():
+                edit = edits_by_id.get(label_id)
+                resulting_names.append(edit.new_name if edit is not None and edit.new_name is not None else label.name)
             validate_anomaly_label_names(resulting_names)
 
         for label_to_edit in labels_to_edit:
