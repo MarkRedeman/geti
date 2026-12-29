@@ -48,6 +48,21 @@ def test_materialize_instance_segmentation_dataset(tmp_path: Path) -> None:
     assert polygon_rows
 
 
+def test_materialize_semantic_dataset(tmp_path: Path) -> None:
+    recipe = RECIPE_DIR / "semantic_segmentation" / "libreyolo_segformer_b0.yaml"
+    configurator = Configurator(data=ASSETS / "segmentation_pets", model=recipe, task="SEMANTIC_SEGMENTATION")
+    datamodule = configurator.build_datamodule()
+    data_yaml = materialize_dataset(datamodule, datamodule.task, tmp_path / "sem")
+    assert data_yaml.is_file()
+    config = yaml.safe_load(data_yaml.read_text())
+    assert config["masks_dir"] == "masks"
+    assert config["nc"] == len(datamodule.label_info.label_names)
+    images = list((tmp_path / "sem" / "images" / "train").glob("*.png"))
+    masks = list((tmp_path / "sem" / "masks" / "train").glob("*.png"))
+    assert images
+    assert len(images) == len(masks)
+
+
 def test_materialize_classification_dataset(tmp_path: Path) -> None:
     recipe = RECIPE_DIR / "classification" / "multi_class_cls" / "libreyolo26_n_cls.yaml"
     configurator = Configurator(data=ASSETS / "classification_cifar10", model=recipe, task="MULTI_CLASS_CLS")

@@ -86,10 +86,9 @@ def materialize_dataset(
         return _materialize_detection(datamodule, output_dir, instance_masks=True)
     if task_value == TaskType.MULTI_CLASS_CLS.value:
         return _materialize_classification(datamodule, output_dir)
-    if task_value in (
-        TaskType.KEYPOINT_DETECTION.value,
-        TaskType.SEMANTIC_SEGMENTATION.value,
-    ):
+    if task_value == TaskType.SEMANTIC_SEGMENTATION.value:
+        return _materialize_semantic(datamodule, output_dir)
+    if task_value == TaskType.KEYPOINT_DETECTION.value:
         msg = (
             f"LibreYOLO dataset materialization for task '{task_value}' is not implemented yet. "
             "Detection and multi-class classification are supported in this version."
@@ -267,3 +266,60 @@ def _materialize_classification(datamodule: DataModule, output_dir: Path) -> Pat
         raise ValueError(msg)
     logger.info("Materialized classification dataset for LibreYOLO at %s", output_dir)
     return output_dir
+
+
+def _materialize_semantic(datamodule: DataModule, output_dir: Path) -> Path:
+    """Write dense images and semantic class-map masks for LibreYOLO."""
+    names = list(datamodule.label_info.label_names)
+    names_map = dict(enumerate(names))
+    num_classes = len(names)
+    images_root = output_dir / "images"
+    masks_root = output_dir / "masks"
+    split_dirs: dict[str, str] = {}
+
+    for split, subset_name in _subset_names(datamodule):
+        dataset: VisionDataset = datamodule.subsets[subset_name]
+        image_dir = images_root / split
+        mask_dir = masks_root / split
+        image_dir.mkdir(parents=True, exist_ok=True)
+        mask_dir.mkdir(parents=True, exist_ok=True)
+        split_dirs[split] = f"images/{split}"
+        dm_subset = dataset.dm_subset
+        for index in range(len(dm_subset)):
+            item = dm_subset[index]
+            image = _image_to_hwc_uint8(item.image)
+            Image.fromarray(image).save(image_dir / f"{index:06d}.png")
+            masks = getattr(item, "masks", None)
+            if masks is None:
+                continue
+            masks_arr = masks.detach().cpu().numpy() if isinstance(masks, torch.Tensor) else np.asarray(masks)
+            masks_arr = np.asarray(masks_arr)
+            if masks_arr.ndim == 3:
+                masks_arr = masks_arr[0]
+            if masks_arr.shape != image.shape[:2]:
+                import cv2
+
+                masks_arr = cv2.resize(
+                    masks_arr.astype(np.uint8),
+                    (image.shape[1], image.shape[0]),
+                    interpolation=cv2.INTER_NEAREST,
+                )
+            Image.fromarray(masks_arr.astype(np.uint8), mode="L").save(mask_dir / f"{index:06d}.png")
+
+    if not split_dirs:
+        msg = "No non-empty subsets available to materialize a LibreYOLO semantic dataset."
+        raise ValueError(msg)
+    data_config: dict[str, object] = {
+        "path": str(output_dir.resolve()),
+        "train": split_dirs.get("train", next(iter(split_dirs.values()))),
+        "val": split_dirs.get("val", split_dirs.get("train", next(iter(split_dirs.values())))),
+        "nc": num_classes,
+        "names": names_map,
+        "masks_dir": "masks",
+    }
+    if "test" in split_dirs:
+        data_config["test"] = split_dirs["test"]
+    data_yaml = output_dir / "data.yaml"
+    data_yaml.write_text(yaml.safe_dump(data_config, sort_keys=False), encoding="utf-8")
+    logger.info("Materialized semantic dataset for LibreYOLO at %s (%s)", data_yaml, split_dirs)
+    return data_yaml

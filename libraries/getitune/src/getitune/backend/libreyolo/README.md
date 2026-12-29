@@ -14,7 +14,7 @@ LibreYOLO code is MIT-licensed. Model weights carry their own licenses; LibreYOL
 | Multi-class Classification | Single-label image classification                   | Supported |
 | Instance Segmentation      | Instance segmentation with masks and bounding boxes | Supported |
 | Keypoint Detection         | Pose / keypoint detection                           | Planned |
-| Semantic Segmentation      | Dense pixel-wise classification                     | Planned |
+| Semantic Segmentation      | Dense pixel-wise classification                     | Supported |
 
 ## Supported Models
 
@@ -39,12 +39,14 @@ LibreYOLO code is MIT-licensed. Model weights carry their own licenses; LibreYOL
 | [LibreYOLO9-S](./../../recipe/detection/libreyolo9_s.yaml)                                | Detection                  | `LibreYOLO9s` |
 | [LibreYOLO9-M](./../../recipe/detection/libreyolo9_m.yaml)                                | Detection                  | `LibreYOLO9m` |
 | [LibreYOLO9-C](./../../recipe/detection/libreyolo9_c.yaml)                                | Detection                  | `LibreYOLO9c` |
+| [LibreSegformer-B0](./../../recipe/semantic_segmentation/libreyolo_segformer_b0.yaml)      | Semantic Segmentation      | `LibreSegformerb0-sem` |
 
 The wrapper is family-agnostic: any trainable LibreYOLO family with a compatible task can be used by adding a recipe and an OpenVINO/ONNX post-processing decoder in `model_api`.
 
 ## Notes
 
 - Training uses LibreYOLO's native data pipeline and augmentations. Geti datasets are materialized into LibreYOLO's dataset layout before training.
+- Semantic segmentation support currently includes a LibreSegformer recipe; note that the hosted SegFormer ADE20K weights carry NVIDIA non-commercial terms (train from scratch for unrestricted use).
 - Tiling and XAI are not supported by this backend.
 - Exported OpenVINO/ONNX artifacts embed both getitune metadata (`model_info/*`) and LibreYOLO family metadata; `OVEngine` can evaluate and NNCF-quantize them.
 - Install with `pip install "getitune[libreyolo]"`.

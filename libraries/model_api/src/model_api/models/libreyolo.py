@@ -291,6 +291,12 @@ class LibreYOLOSemanticSegmentation(_LibreYOLOMetadataMixin, SegmentationModel):
 
     __model__ = "LibreYOLOSemanticSegmentation"
 
+    @classmethod
+    def parameters(cls) -> dict[str, Any]:
+        parameters = super().parameters()
+        parameters.update(ParameterRegistry.CONFIDENCE_THRESHOLD)
+        return parameters
+
 
 _QUALITY_WEIGHTS: dict[str, dict[str, float]] = {
     "segment": {"n": 0.65, "s": 0.65, "m": 0.75, "l": 0.65, "xl": 0.65},

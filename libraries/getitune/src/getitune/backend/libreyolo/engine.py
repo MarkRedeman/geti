@@ -64,6 +64,7 @@ class _TaskPrediction:
     labels: torch.Tensor | None = None
     probs: torch.Tensor | None = None
     masks: torch.Tensor | None = None
+    logits: torch.Tensor | None = None
 
 
 class LibreYOLOEngine(Engine):
@@ -336,6 +337,7 @@ class LibreYOLOEngine(Engine):
         key_aliases = {
             "best_mAP50_95": "val/map",
             "best_mAP50": "val/map_50",
+            "best_mIoU": "val/mIoU",
         }
         for key, value in results.items():
             if isinstance(value, bool) or not isinstance(value, (int, float)):
@@ -391,6 +393,14 @@ class LibreYOLOEngine(Engine):
                     logits = logits[0]
                 probs = torch.softmax(logits.float(), dim=-1).cpu()
                 return [_TaskPrediction(probs=probs[i]) for i in range(probs.shape[0])]
+            if self._model.task_type == "segmentation":
+                logits = inner(images)
+                if isinstance(logits, (tuple, list)):
+                    logits = logits[0]
+                if isinstance(logits, dict):
+                    logits = next(iter(logits.values()))
+                logits = logits.float().cpu()
+                return [_TaskPrediction(logits=logits[i]) for i in range(logits.shape[0])]
             if self._model.task_type not in ("detection", "instance_segmentation"):
                 msg = f"LibreYOLOEngine inference for task '{self._model.task_type}' is not implemented yet."
                 raise NotImplementedError(msg)
@@ -488,79 +498,148 @@ class LibreYOLOEngine(Engine):
                 msg = f"Expected SampleBatch, got {type(batch)}"
                 raise TypeError(msg)
             predictions = self._infer_batch(batch)
-            if self._model.task_type == "classification":
-                if batch.labels is None:
-                    msg = "Classification evaluation requires labels"
-                    raise TypeError(msg)
-                probs_list = [p.probs for p in predictions if p.probs is not None]
-                preds = torch.stack(probs_list).to(device)
-                targets = torch.stack([lbl.to(device) for lbl in batch.labels]).long().flatten()
-                metric.update(preds=preds, target=targets)
-            elif self._model.task_type == "detection":
-                preds_list = [
-                    {
-                        "boxes": pred.boxes.to(device),
-                        "scores": pred.scores.to(device),
-                        "labels": pred.labels.to(device),
-                    }
-                    for pred in predictions
-                    if pred.boxes is not None and pred.scores is not None and pred.labels is not None
-                ]
-                target_list = []
-                for i in range(len(predictions)):
-                    tgt: dict[str, object] = {
-                        "boxes": torch.zeros((0, 4), device=device),
-                        "labels": torch.zeros(0, dtype=torch.long, device=device),
-                    }
-                    if batch.bboxes is not None and i < len(batch.bboxes):
-                        tgt["boxes"] = batch.bboxes[i].data.to(device).float()
-                    if batch.labels is not None and i < len(batch.labels):
-                        tgt["labels"] = batch.labels[i].to(device).long()
-                    target_list.append(tgt)
-                metric.update(preds=preds_list, target=target_list)
-            elif self._model.task_type == "instance_segmentation":
-                from getitune.data.utils.structures.mask.mask_util import encode_rle
-
-                preds_list = []
-                for pred in predictions:
-                    if pred.boxes is None or pred.scores is None or pred.labels is None:
-                        msg = "Instance segmentation prediction is missing boxes, scores, or labels"
-                        raise RuntimeError(msg)
-                    pred_masks = []
-                    if pred.masks is not None and len(pred.masks):
-                        pred_masks = [encode_rle(mask.detach().cpu().bool()) for mask in pred.masks]
-                    preds_list.append(
-                        {
-                            "boxes": pred.boxes.to(device),
-                            "masks": pred_masks,
-                            "scores": pred.scores.to(device),
-                            "labels": pred.labels.to(device),
-                        }
-                    )
-                target_list = []
-                for i in range(len(predictions)):
-                    tgt: dict[str, object] = {
-                        "boxes": torch.zeros((0, 4), device=device),
-                        "masks": [],
-                        "labels": torch.zeros(0, dtype=torch.long, device=device),
-                    }
-                    if batch.bboxes is not None and i < len(batch.bboxes):
-                        tgt["boxes"] = batch.bboxes[i].data.to(device).float()
-                    if batch.labels is not None and i < len(batch.labels):
-                        tgt["labels"] = batch.labels[i].to(device).long()
-                    if batch.masks is not None and i < len(batch.masks):
-                        masks_tensor = batch.masks[i].data.to(torch.uint8)
-                        tgt["masks"] = [encode_rle(masks_tensor[j].bool()) for j in range(len(masks_tensor))]
-                    target_list.append(tgt)
-                metric.update(preds=preds_list, target=target_list)
-            else:
-                msg = f"Unsupported task for torchmetrics evaluation: {self._model.task_type}"
-                raise NotImplementedError(msg)
+            self._update_metric(metric, batch, predictions, device)
             if progress_fn is not None and total > 0:
                 fraction = min((batch_idx + 1) / total, 1.0)
                 progress_fn(min_p + fraction * (max_p - min_p))
         computed = metric.compute()
         return self._format_torchmetrics_results(computed)
+
+    def _update_metric(
+        self,
+        metric: Metric | MetricCollection,
+        batch: SampleBatch,
+        predictions: list[_TaskPrediction],
+        device: torch.device,
+    ) -> None:
+        """Update a torchmetrics metric for one batch of predictions."""
+        if self._model.task_type == "classification":
+            self._update_classification_metric(metric, batch, predictions, device)
+        elif self._model.task_type == "detection":
+            self._update_detection_metric(metric, batch, predictions, device)
+        elif self._model.task_type == "instance_segmentation":
+            self._update_instance_segmentation_metric(metric, batch, predictions, device)
+        elif self._model.task_type == "segmentation":
+            self._update_semantic_segmentation_metric(metric, batch, predictions, device)
+        else:
+            msg = f"Unsupported task for torchmetrics evaluation: {self._model.task_type}"
+            raise NotImplementedError(msg)
+
+    @staticmethod
+    def _update_classification_metric(
+        metric: Metric | MetricCollection,
+        batch: SampleBatch,
+        predictions: list[_TaskPrediction],
+        device: torch.device,
+    ) -> None:
+        if batch.labels is None:
+            msg = "Classification evaluation requires labels"
+            raise TypeError(msg)
+        probs_list = [p.probs for p in predictions if p.probs is not None]
+        preds = torch.stack(probs_list).to(device)
+        targets = torch.stack([lbl.to(device) for lbl in batch.labels]).long().flatten()
+        metric.update(preds=preds, target=targets)
+
+    @staticmethod
+    def _update_detection_metric(
+        metric: Metric | MetricCollection,
+        batch: SampleBatch,
+        predictions: list[_TaskPrediction],
+        device: torch.device,
+    ) -> None:
+        preds_list = [
+            {
+                "boxes": pred.boxes.to(device),
+                "scores": pred.scores.to(device),
+                "labels": pred.labels.to(device),
+            }
+            for pred in predictions
+            if pred.boxes is not None and pred.scores is not None and pred.labels is not None
+        ]
+        target_list = []
+        for i in range(len(predictions)):
+            tgt: dict[str, object] = {
+                "boxes": torch.zeros((0, 4), device=device),
+                "labels": torch.zeros(0, dtype=torch.long, device=device),
+            }
+            if batch.bboxes is not None and i < len(batch.bboxes):
+                tgt["boxes"] = batch.bboxes[i].data.to(device).float()
+            if batch.labels is not None and i < len(batch.labels):
+                tgt["labels"] = batch.labels[i].to(device).long()
+            target_list.append(tgt)
+        metric.update(preds=preds_list, target=target_list)
+
+    @staticmethod
+    def _update_instance_segmentation_metric(
+        metric: Metric | MetricCollection,
+        batch: SampleBatch,
+        predictions: list[_TaskPrediction],
+        device: torch.device,
+    ) -> None:
+        from getitune.data.utils.structures.mask.mask_util import encode_rle
+
+        preds_list = []
+        for pred in predictions:
+            if pred.boxes is None or pred.scores is None or pred.labels is None:
+                msg = "Instance segmentation prediction is missing boxes, scores, or labels"
+                raise RuntimeError(msg)
+            pred_masks = []
+            if pred.masks is not None and len(pred.masks):
+                pred_masks = [encode_rle(mask.detach().cpu().bool()) for mask in pred.masks]
+            preds_list.append(
+                {
+                    "boxes": pred.boxes.to(device),
+                    "masks": pred_masks,
+                    "scores": pred.scores.to(device),
+                    "labels": pred.labels.to(device),
+                }
+            )
+        target_list = []
+        for i in range(len(predictions)):
+            tgt: dict[str, object] = {
+                "boxes": torch.zeros((0, 4), device=device),
+                "masks": [],
+                "labels": torch.zeros(0, dtype=torch.long, device=device),
+            }
+            if batch.bboxes is not None and i < len(batch.bboxes):
+                tgt["boxes"] = batch.bboxes[i].data.to(device).float()
+            if batch.labels is not None and i < len(batch.labels):
+                tgt["labels"] = batch.labels[i].to(device).long()
+            if batch.masks is not None and i < len(batch.masks):
+                masks_tensor = batch.masks[i].data.to(torch.uint8)
+                tgt["masks"] = [encode_rle(masks_tensor[j].bool()) for j in range(len(masks_tensor))]
+            target_list.append(tgt)
+        metric.update(preds=preds_list, target=target_list)
+
+    @staticmethod
+    def _update_semantic_segmentation_metric(
+        metric: Metric | MetricCollection,
+        batch: SampleBatch,
+        predictions: list[_TaskPrediction],
+        device: torch.device,
+    ) -> None:
+        if batch.masks is None:
+            msg = "Semantic segmentation evaluation requires masks"
+            raise TypeError(msg)
+        targets = torch.stack(
+            [torch.as_tensor(mask.squeeze(0), dtype=torch.int32) for mask in batch.masks],
+        ).to(device)
+        pred_list = []
+        for pred in predictions:
+            if pred.logits is None:
+                msg = "Semantic prediction is missing logits"
+                raise RuntimeError(msg)
+            resized = pred.logits.unsqueeze(0)
+            if resized.shape[-2:] != targets.shape[-2:]:
+                resized = torch.nn.functional.interpolate(
+                    resized,
+                    size=targets.shape[-2:],
+                    mode="bilinear",
+                    align_corners=False,
+                )
+            pred_list.append(resized[0].argmax(dim=0))
+        preds = torch.stack(pred_list).to(device)
+        metric.update(preds=preds.long(), target=targets.long())
 
     @staticmethod
     def _format_torchmetrics_results(results: dict[str, object]) -> dict[str, float]:
@@ -622,7 +701,25 @@ class LibreYOLOEngine(Engine):
                     _, h, w = batch.images[i].shape
                     info = _make_image_info(i, (h, w))
                 h, w = info.ori_shape
-                if self._model.task_type == "classification":
+                if self._model.task_type == "segmentation":
+                    if pred.logits is None:
+                        msg = "Semantic prediction is missing logits"
+                        raise RuntimeError(msg)
+                    resized = torch.nn.functional.interpolate(
+                        pred.logits.unsqueeze(0),
+                        size=(h, w),
+                        mode="bilinear",
+                        align_corners=False,
+                    )
+                    semantic_mask = resized[0].argmax(dim=0).to(torch.uint8).unsqueeze(0)
+                    predictions.append(
+                        Prediction(
+                            image=batch.images[i],
+                            img_info=info,
+                            masks=tv_tensors.Mask(semantic_mask),
+                        )
+                    )
+                elif self._model.task_type == "classification":
                     if pred.probs is None:
                         msg = "Classification prediction is missing probabilities"
                         raise RuntimeError(msg)

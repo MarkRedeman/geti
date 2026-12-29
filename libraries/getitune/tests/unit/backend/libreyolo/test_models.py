@@ -10,6 +10,7 @@ from getitune.backend.libreyolo.models import (
     LibreYOLOClassificationModel,
     LibreYOLODetectionModel,
     LibreYOLOInstSegModel,
+    LibreYOLOSemanticSegmentationModel,
 )
 from getitune.types.export import ExportFormat, TaskLevelExportParameters
 from getitune.types.label import LabelInfo
@@ -69,6 +70,28 @@ def test_instance_segmentation_wrapper_metadata_and_export(tmp_path: Path) -> No
     assert meta["model_info model_type"] == "LibreYOLOInstanceSegmentation"
     assert meta["model_info task_type"] == "instance_segmentation"
     assert meta["model_info libreyolo_size"] == "n"
+
+
+def test_semantic_wrapper_metadata_and_export(tmp_path: Path) -> None:
+    from libreyolo.models.segformer.model import LibreSegformer
+
+    scratch = LibreSegformer._from_scratch(size="b0", nb_classes=3, task="semantic", device="cpu")
+    ckpt = tmp_path / "LibreSegformerb0-sem.pt"
+    scratch.save(str(ckpt))
+
+    model = LibreYOLOSemanticSegmentationModel(str(ckpt), 3, pretrained=False, imgsz=512)
+    assert model.task_type == "segmentation"
+    assert model.model_type == "LibreYOLOSemanticSegmentation"
+    assert model.resize_mode == "fit_to_window"
+    assert model.libre_metadata["libreyolo_family"] == "segformer"
+
+    onnx_path = model.export(tmp_path, "exported_model", ExportFormat.ONNX, Precision.FP32)
+    import onnx
+
+    meta = {prop.key: prop.value for prop in onnx.load(str(onnx_path)).metadata_props}
+    assert meta["model_info model_type"] == "LibreYOLOSemanticSegmentation"
+    assert meta["model_info task_type"] == "segmentation"
+    assert meta["model_info libreyolo_family"] == "segformer"
 
 
 def test_classification_wrapper_metadata() -> None:
