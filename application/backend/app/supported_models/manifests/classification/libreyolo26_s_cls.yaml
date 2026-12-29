@@ -1,7 +1,7 @@
 id: image-classification-libreyolo26-s
 name: LibreYOLO26-S-CLS
 license:
-  name: Apache-2.0
+  name: Apache 2.0
   url: https://www.apache.org/licenses/LICENSE-2.0
 pretrained_weights:
   source: direct_link
