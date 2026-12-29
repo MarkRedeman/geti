@@ -63,13 +63,15 @@ class OVAnomalyDetectionModel(OVModel):
             model_api_configuration (dict[str, Any] | None): Configuration for ModelAPI. Defaults to None.
             metric (MetricCallable): Metric callable. Defaults to AnomalyDetectionMetricCallable.
         """
+        effective_configuration = dict(model_api_configuration or {})
+        effective_configuration.setdefault("confidence_threshold", 0.5)
         super().__init__(
             model_path=model_path,
             model_type=model_type,
             async_inference=async_inference,
             max_num_requests=max_num_requests,
             use_throughput_mode=use_throughput_mode,
-            model_api_configuration=model_api_configuration,
+            model_api_configuration=effective_configuration,
             metric=metric,
         )
         self._task = TaskType.ANOMALY_DETECTION

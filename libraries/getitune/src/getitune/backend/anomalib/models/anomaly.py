@@ -53,8 +53,7 @@ class AnomalibAnomalyDetectionModel(AnomalibModel):
     def _export_parameters(self) -> TaskLevelExportParameters:
         """Task-level export parameters for native anomaly detection."""
         confidence_threshold = self._export_args.get("confidence_threshold")
-        if confidence_threshold is not None:
-            confidence_threshold = float(confidence_threshold)
+        confidence_threshold = float(confidence_threshold) if confidence_threshold is not None else 0.5
         return TaskLevelExportParameters(
             model_type="AnomalibAnomalyDetection",
             model_name=self.model_name,

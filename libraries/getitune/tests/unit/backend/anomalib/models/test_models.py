@@ -247,7 +247,7 @@ def test_native_anomaly_wrapper_task_and_export_metadata() -> None:
     params = model._export_parameters
     assert params.model_type == "AnomalibAnomalyDetection"
     assert params.task_type == "anomaly_detection"
-    assert params.confidence_threshold is None
+    assert params.confidence_threshold == pytest.approx(0.5)
     assert params.multilabel is None
     assert params.nms_execute is False
     assert params.optimization_config == {}

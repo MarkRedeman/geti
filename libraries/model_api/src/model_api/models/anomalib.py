@@ -397,6 +397,9 @@ class AnomalibAnomalyDetection(AnomalyDetection):
         image_threshold = self._finite_param(self.params.image_threshold, 0.5)
         pixel_threshold = self._finite_param(self.params.pixel_threshold, 0.5)
         normalization_scale = self._finite_param(self.params.normalization_scale, 1.0)
+        decision_threshold = float(
+            np.clip(self._finite_param(self.params.confidence_threshold, 0.5), 0.0, 1.0),
+        )
 
         if four_outputs:
             raw_score = self._finite_first(outputs["pred_score"])
@@ -405,11 +408,11 @@ class AnomalibAnomalyDetection(AnomalyDetection):
             if normalized:
                 p_anomaly = float(np.clip(raw_score, 0.0, 1.0))
                 map_normalized = np.clip(map_values, 0.0, 1.0)
-                mask_binary = self._binary_mask(outputs["pred_mask"])
+                mask_binary = (map_normalized >= decision_threshold).astype(np.uint8)
             else:
                 p_anomaly = float(self._calibrate(raw_score, image_threshold, normalization_scale))
                 map_normalized = self._calibrate(map_values, pixel_threshold, normalization_scale)
-                mask_binary = (map_normalized >= 0.5).astype(np.uint8)
+                mask_binary = (map_normalized >= decision_threshold).astype(np.uint8)
         else:
             raw_score, map_values = self._extract_single_output(outputs)
             if normalized:
@@ -420,7 +423,7 @@ class AnomalibAnomalyDetection(AnomalyDetection):
                 map_normalized = (
                     None if map_values is None else self._calibrate(map_values, pixel_threshold, normalization_scale)
                 )
-            mask_binary = None if map_normalized is None else (map_normalized >= 0.5).astype(np.uint8)
+            mask_binary = None if map_normalized is None else (map_normalized >= decision_threshold).astype(np.uint8)
 
         p_anomaly = float(np.clip(p_anomaly, 0.0, 1.0)) if np.isfinite(p_anomaly) else 0.0
         anomaly_map = None if map_normalized is None else self._resize_anomaly_map(map_normalized, target_shape)
@@ -432,7 +435,7 @@ class AnomalibAnomalyDetection(AnomalyDetection):
             if boxes.size > 0:
                 pred_boxes = boxes
 
-        pred_label = labels[anomaly_id] if p_anomaly >= 0.5 else labels[normal_id]
+        pred_label = labels[anomaly_id] if p_anomaly >= decision_threshold else labels[normal_id]
 
         return AnomalyResult(
             anomaly_map=anomaly_map,

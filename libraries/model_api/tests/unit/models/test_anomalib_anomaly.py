@@ -110,14 +110,18 @@ def _make_model(
     return AnomalibAnomalyDetection(adapter, configuration=configuration or {}, preload=preload)
 
 
-def _normalized_outputs(pred_score: float = 0.8, mask_values: np.ndarray | None = None) -> dict[str, np.ndarray]:
+def _normalized_outputs(
+    pred_score: float = 0.8,
+    mask_values: np.ndarray | None = None,
+    map_peak: float = 0.75,
+) -> dict[str, np.ndarray]:
     mask = np.zeros((1, 1, 32, 32), dtype=np.float32)
     if mask_values is None:
         mask[:, :, 8:24, 8:24] = 1.0
     else:
         mask[...] = mask_values
     anomaly_map = np.zeros((1, 1, 32, 32), dtype=np.float32)
-    anomaly_map[:, :, 8:24, 8:24] = 0.75
+    anomaly_map[:, :, 8:24, 8:24] = map_peak
     return {
         "pred_score": np.array([pred_score], dtype=np.float32),
         "pred_label": np.array([1 if pred_score >= 0.5 else 0]),
@@ -213,7 +217,11 @@ class TestFourOutputPostprocess:
     def test_normalized_four_outputs_predict_normal_and_empty_mask(self):
         metadata = {**_ANOMALIB_METADATA, "anomalib_outputs_normalized": "True"}
         model = _make_model(metadata=metadata, configuration={}, outputs=_FOUR_OUTPUTS)
-        outputs = _normalized_outputs(0.2, mask_values=np.zeros((1, 1, 32, 32), dtype=np.float32))
+        outputs = _normalized_outputs(
+            0.2,
+            mask_values=np.zeros((1, 1, 32, 32), dtype=np.float32),
+            map_peak=0.2,
+        )
         result = model.postprocess(outputs, {"original_shape": (100, 100, 3)})
 
         assert result.pred_label == "Normal"
@@ -244,6 +252,38 @@ class TestFourOutputPostprocess:
         assert result.pred_mask is not None
         assert result.pred_mask.max() == 1
         assert result.pred_boxes is not None
+
+    def test_confidence_threshold_changes_label_and_mask(self):
+        metadata = {
+            **_ANOMALIB_METADATA,
+            "anomalib_outputs_normalized": "True",
+        }
+        outputs = _normalized_outputs(0.7, map_peak=0.7)
+        high_threshold_model = _make_model(
+            metadata=metadata,
+            configuration={"confidence_threshold": 0.8},
+            outputs=_FOUR_OUTPUTS,
+        )
+        high_result = high_threshold_model.postprocess(outputs, {"original_shape": (64, 64, 3)})
+        assert high_result.pred_label == "Normal"
+        assert high_result.pred_mask is not None
+        assert not high_result.pred_mask.any()
+
+        low_threshold_model = _make_model(
+            metadata=metadata,
+            configuration={"confidence_threshold": 0.6},
+            outputs=_FOUR_OUTPUTS,
+        )
+        low_result = low_threshold_model.postprocess(outputs, {"original_shape": (64, 64, 3)})
+        assert low_result.pred_label == "Anomaly"
+        assert low_result.pred_mask is not None
+        assert low_result.pred_mask.any()
+
+        low_threshold_model.set_param("confidence_threshold", 0.9)
+        updated_result = low_threshold_model.postprocess(outputs, {"original_shape": (64, 64, 3)})
+        assert updated_result.pred_label == "Normal"
+        assert updated_result.pred_mask is not None
+        assert not updated_result.pred_mask.any()
 
     def test_normalized_flag_is_clamped(self):
         metadata = {**_ANOMALIB_METADATA, "anomalib_outputs_normalized": "True"}
