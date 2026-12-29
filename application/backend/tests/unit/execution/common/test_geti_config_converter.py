@@ -8,7 +8,7 @@ from __future__ import annotations
 import copy
 from pathlib import Path
 from typing import Any
-from unittest.mock import patch
+from unittest.mock import MagicMock, patch
 
 import pytest
 
@@ -394,6 +394,55 @@ class TestGetiConfigConverterConvert:
         assert result["model"]["class_path"] == (
             "getitune.backend.ultralytics.models.classification.UltralyticsMultiClassClsModel"
         )
+
+    def test_convert_anomalib_recipe_dispatches_to_configurator(self, tmp_path: Path) -> None:
+        """Anomalib recipes are converted via the library-side AnomalibConfigurator."""
+        import sys
+        import types
+
+        recipe_path = tmp_path / "anomalib_padim.yaml"
+        recipe_path.write_text("backend: anomalib\ntask: MULTI_CLASS_CLS\n")
+        getitune_cfg = _make_getitune_config()
+        getitune_cfg["backend"] = "anomalib"
+        getitune_cfg["task"] = "MULTI_CLASS_CLS"
+        geti_cfg = _make_geti_config(
+            model_manifest_id="image-classification-anomalib-padim",
+            sub_task_type="MULTI_CLASS_CLS",
+            hyper_parameters={
+                "dataset_preparation": {
+                    "augmentation": {"random_horizontal_flip": {"enable": True, "probability": 0.8}}
+                },
+                "training": {"batch_size": 16},
+            },
+            task_level_parameters={
+                "dataset_preparation": {"intensity_mapping": {"mode": "scale_to_unit", "max_intensity_value": 65535.0}}
+            },
+        )
+        source_config = copy.deepcopy(geti_cfg)
+
+        fake_configurator_cls = MagicMock()
+        fake_configurator_cls.convert.return_value = getitune_cfg
+        fake_configurator_module = types.ModuleType("getitune.backend.anomalib.tools.configurator")
+        fake_configurator_module.Configurator = fake_configurator_cls
+
+        with (
+            patch.object(RecipeResolver, "resolve", return_value=recipe_path),
+            patch.dict(sys.modules, {"getitune.backend.anomalib.tools.configurator": fake_configurator_module}),
+        ):
+            result = GetiConfigConverter.convert(geti_cfg)
+
+        fake_configurator_cls.convert.assert_called_once_with(recipe_path, geti_cfg["hyper_parameters"])
+        assert result["backend"] == "anomalib"
+        assert result["task"] == "MULTI_CLASS_CLS"
+        assert result["data"]["train_subset"]["intensity"]["max_value"] == 65535.0
+        hflip = [
+            aug
+            for aug in result["data"]["train_subset"]["augmentations_gpu"]
+            if "HorizontalFlip" in aug.get("class_path", "")
+        ]
+        assert len(hflip) == 1
+        assert hflip[0]["init_args"]["p"] == 0.8
+        assert geti_cfg == source_config
 
     def test_convert_ultralytics_applies_augmentations_via_transforms_updater(self) -> None:
         """Augmentation hyper_parameters should flow through the shared TransformsUpdater for Ultralytics."""

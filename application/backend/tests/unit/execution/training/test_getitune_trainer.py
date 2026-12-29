@@ -1212,6 +1212,168 @@ class TestGetiTuneTrainerTrainModel:
         assert trained_model_path == expected_checkpoint_path
         assert returned_engine == engine
 
+    @pytest.mark.parametrize("has_weights", [False, True], ids=["fresh", "parent_checkpoint"])
+    @pytest.mark.parametrize("has_model_revision", [False, True], ids=["new_revision", "resume"])
+    def test_train_anomalib_model_routes_checkpoint_and_callbacks(
+        self,
+        fxt_getitune_trainer: Callable[[], GetiTuneTrainer],
+        tmp_path: Path,
+        has_weights: bool,
+        has_model_revision: bool,
+    ) -> None:
+        getitune_trainer = fxt_getitune_trainer()
+        model_id = uuid4()
+        weights_path = tmp_path / "parent.ckpt" if has_weights else None
+        if weights_path is not None:
+            weights_path.touch()
+        expected_checkpoint_path = tmp_path / "best.ckpt"
+        expected_checkpoint_path.touch()
+        training_config: dict[str, Any] = {
+            "backend": "anomalib",
+            "task": "MULTI_CLASS_CLS",
+            "max_epochs": 1,
+            "model": {
+                "class_path": "getitune.backend.anomalib.models.classification.AnomalibClassificationModel",
+                "init_args": {"pretrained": True},
+            },
+            "callbacks": [
+                {
+                    "class_path": "lightning.pytorch.callbacks.ModelCheckpoint",
+                    "init_args": {"dirpath": "", "filename": "best"},
+                }
+            ],
+            "training": {"batch": 2},
+        }
+        dataset_info = Mock()
+        dataset_info.getitune_training_dataset = Mock()
+        dataset_info.getitune_validation_dataset = Mock()
+        dataset_info.getitune_testing_dataset = Mock()
+        dataset_info.getitune_training_subset_config = Mock()
+        dataset_info.getitune_validation_subset_config = Mock()
+        dataset_info.getitune_testing_subset_config = Mock()
+        dataset_info.tile_config = Mock()
+        datamodule = Mock()
+        datamodule.label_info.label_names = ["Normal", "Anomaly"]
+        datamodule.input_size = (224, 224)
+        datamodule.input_mean = (0.485, 0.456, 0.406)
+        datamodule.input_std = (0.229, 0.224, 0.225)
+        datamodule.input_intensity_config = None
+        model = Mock(spec=[])
+        engine = Mock(best_checkpoint=expected_checkpoint_path, work_dir=tmp_path)
+        parsed_callback = Mock()
+
+        class FakeAnomalibEngine:
+            backend_name = "anomalib"
+            model_base_class = object
+
+        with (
+            patch("getitune.data.module.DataModule.from_vision_datasets", return_value=datamodule),
+            patch("app.execution.training.getitune_trainer.ArgumentParser") as parser_cls,
+            patch("getitune.engine.create_engine", return_value=engine) as create_engine,
+            patch("getitune.engine.utils.create.engine_class_for_backend", return_value=FakeAnomalibEngine),
+        ):
+            model_parser = Mock()
+            callbacks_parser = Mock()
+            parser_cls.side_effect = [model_parser, callbacks_parser]
+            model_parser.instantiate_classes.return_value.get.return_value = model
+            callbacks_parser.instantiate_classes.return_value.get.return_value = [parsed_callback]
+
+            trained_model_path, returned_engine = getitune_trainer.train_model(
+                training_config=training_config,
+                dataset_info=dataset_info,
+                weights_path=weights_path,
+                model_id=model_id,
+                device=DeviceInfo(type=DeviceType.CPU, name="Intel Core", index=None, memory=None),
+                has_model_revision=has_model_revision,
+            )
+
+        engine_kwargs = create_engine.call_args.kwargs
+        assert "weights_dir" not in engine_kwargs
+        if has_weights:
+            assert engine_kwargs["checkpoint"] == weights_path
+            assert training_config["model"]["init_args"]["pretrained"] is False
+            assert "pretrained_weights" not in training_config["model"]["init_args"]
+        else:
+            assert "checkpoint" not in engine_kwargs
+            assert training_config["model"]["init_args"]["pretrained"] is True
+            assert "pretrained_weights" not in training_config["model"]["init_args"]
+
+        callbacks_parser.parse_object.assert_called_once()
+        train_kwargs = engine.train.call_args.kwargs
+        assert len(train_kwargs["callbacks"]) == 2
+        assert parsed_callback in train_kwargs["callbacks"]
+        assert trained_model_path == expected_checkpoint_path
+        assert returned_engine == engine
+
+
+class TestGetiTuneTrainerExecuteWeights:
+    @staticmethod
+    def _make_params(model_architecture_id: str) -> TrainingJobParams:
+        return TrainingJobParams(
+            device=DeviceInfo(type=DeviceType.CPU, name="CPU", memory=0),
+            project_id=uuid4(),
+            model_architecture_id=model_architecture_id,
+            model_architecture_name="Test Model",
+            task=Task(task_type=TaskType.CLASSIFICATION, exclusive_labels=True),
+            parent_model_revision_id=None,
+            job_id=uuid4(),
+        )
+
+    @staticmethod
+    def _run_execute_with_cancellation(
+        getitune_trainer: GetiTuneTrainer,
+        params: TrainingJobParams,
+        prepare_weights_return: Path | None = None,
+    ) -> tuple[Mock, Mock]:
+        mock_training_config = Mock(spec=TrainingConfiguration)
+        mock_dataset_info = Mock(spec=DatasetInfo)
+        mock_dataset_info.revision_id = uuid4()
+        with (
+            patch.object(getitune_trainer, "prepare_weights", return_value=prepare_weights_return) as prepare_weights,
+            patch.object(
+                getitune_trainer,
+                "prepare_training_configuration",
+                return_value=(mock_training_config, {"key": "value"}),
+            ),
+            patch.object(getitune_trainer, "assign_subsets"),
+            patch.object(getitune_trainer, "prepare_training_dataset", return_value=mock_dataset_info),
+            patch.object(getitune_trainer, "prepare_model"),
+            patch.object(getitune_trainer, "train_model", side_effect=CancelledExc("stop")) as train_model,
+            pytest.raises(CancelledExc),
+        ):
+            getitune_trainer.execute(params)
+        return prepare_weights, train_model
+
+    def test_execute_skips_application_managed_weights_for_timm_manifest(
+        self, fxt_getitune_trainer: Callable[[], GetiTuneTrainer]
+    ) -> None:
+        getitune_trainer = fxt_getitune_trainer()
+        params = self._make_params("image-classification-anomalib-padim")
+
+        prepare_weights, train_model = self._run_execute_with_cancellation(getitune_trainer, params)
+
+        prepare_weights.assert_not_called()
+        assert train_model.call_args.kwargs["weights_path"] is None
+
+    def test_execute_still_prepares_weights_for_direct_link_manifest(
+        self, fxt_getitune_trainer: Callable[[], GetiTuneTrainer]
+    ) -> None:
+        getitune_trainer = fxt_getitune_trainer()
+        params = self._make_params("image-classification-efficientnet-b0")
+        weights_path = Path("/fake/weights.pth")
+
+        prepare_weights, train_model = self._run_execute_with_cancellation(
+            getitune_trainer, params, prepare_weights_return=weights_path
+        )
+
+        prepare_weights.assert_called_once_with(training_params=params)
+        assert train_model.call_args.kwargs["weights_path"] == weights_path
+
+    def test_uses_timm_pretrained_weights_only_for_timm_manifests(self) -> None:
+        assert GetiTuneTrainer._uses_timm_pretrained_weights("image-classification-anomalib-padim") is True
+        assert GetiTuneTrainer._uses_timm_pretrained_weights("image-classification-efficientnet-b0") is False
+        assert GetiTuneTrainer._uses_timm_pretrained_weights("unknown-architecture-id") is False
+
 
 class TestGetiTuneTrainerExecuteCancellation:
     """Tests for the GetiTuneTrainer.execute method handling CancelledExc."""

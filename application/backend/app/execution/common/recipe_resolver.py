@@ -128,6 +128,21 @@ class RecipeResolver:
             "status": ModelStatus.ACTIVE,
             "default": False,
         },
+        "image-classification-anomalib-padim": {
+            "recipe_path": "classification/multi_class_cls/anomalib_padim.yaml",
+            "status": ModelStatus.ACTIVE,
+            "default": False,
+        },
+        "image-classification-anomalib-patchcore": {
+            "recipe_path": "classification/multi_class_cls/anomalib_patchcore.yaml",
+            "status": ModelStatus.ACTIVE,
+            "default": False,
+        },
+        "image-classification-anomalib-efficient-ad": {
+            "recipe_path": "classification/multi_class_cls/anomalib_efficient_ad.yaml",
+            "status": ModelStatus.ACTIVE,
+            "default": False,
+        },
         # DETECTION
         "object-detection-atss-mobilenet-v2": {
             "recipe_path": "detection/atss_mobilenetv2.yaml",

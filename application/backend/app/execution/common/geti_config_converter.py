@@ -700,6 +700,8 @@ class GetiConfigConverter:
             return GetiConfigConverter._convert_ultralytics(recipe_path, config, hyper_parameters)
         if backend == "huggingface":
             return GetiConfigConverter._convert_huggingface(recipe_path, config, hyper_parameters)
+        if backend == "anomalib":
+            return GetiConfigConverter._convert_anomalib(recipe_path, config, hyper_parameters)
 
         return GetiConfigConverter._convert_lightning(recipe_path, config, hyper_parameters)
 
@@ -721,6 +723,16 @@ class GetiConfigConverter:
         # Apply the standard augmentation / tiling updates to the data section.
         # This is the same TransformsUpdater path that Lightning recipes use,
         # so all augmentations are supported identically across backends.
+        if hyper_parameters:
+            GetiConfigConverter._update_data_transforms(config_dict, hyper_parameters)
+        GetiConfigConverter._apply_intensity_mapping_from_task_params(config_dict, config)
+        return config_dict
+
+    @staticmethod
+    def _convert_anomalib(recipe_path: Path, config: dict, hyper_parameters: dict) -> dict:
+        from getitune.backend.anomalib.tools.configurator import Configurator as AnomalibConfigurator
+
+        config_dict = AnomalibConfigurator.convert(recipe_path, hyper_parameters)
         if hyper_parameters:
             GetiConfigConverter._update_data_transforms(config_dict, hyper_parameters)
         GetiConfigConverter._apply_intensity_mapping_from_task_params(config_dict, config)

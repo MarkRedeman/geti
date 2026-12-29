@@ -61,7 +61,7 @@ class TestModelArchitecturesEndpoint:
         [
             ("detection", 40),
             ("instance_segmentation", 25),
-            ("classification", 22),
+            ("classification", 25),
         ],
     )
     def test_get_model_architectures_various_tasks(self, fxt_client: TestClient, task_filter, total_models):

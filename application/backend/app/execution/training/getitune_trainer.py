@@ -45,6 +45,7 @@ from app.models import (
     TrainingJobParams,
     TrainingStatus,
 )
+from app.models.model_manifest import TimmPretrainedWeights
 from app.models.model_revision import ModelFormat, ModelPrecision
 from app.models.system import DeviceInfo, DeviceType
 from app.models.training_configuration.configuration import TrainingConfiguration
@@ -53,6 +54,7 @@ from app.services import (
     BaseWeightsService,
     DatasetRevisionService,
     DatasetService,
+    ModelManifestService,
     ModelRevisionMetadata,
     ModelService,
     SplitRatios,
@@ -61,6 +63,7 @@ from app.services import (
     TrainingConfigurationService,
 )
 from app.services.base import InvalidImageError
+from app.services.model_manifest_service import ManifestNotFoundException
 from app.services.ome.materialization import OME_PROJECTIONS_FILENAME
 from app.supported_models.timm import TimmManifestProvider
 
@@ -496,6 +499,7 @@ class GetiTuneTrainer(Execution[TrainingJobParams]):
         engine_cls = engine_class_for_backend(training_config.get("backend"))
         is_huggingface = engine_cls.backend_name == "huggingface"
         is_ultralytics = engine_cls.backend_name == "ultralytics"
+        is_anomalib = engine_cls.backend_name == "anomalib"
         engine_kwargs: dict[str, Any] = {
             "work_dir": self._data_dir / f"getitune-workspace-{model_id}",
             "device": getitune_device_type,
@@ -504,8 +508,8 @@ class GetiTuneTrainer(Execution[TrainingJobParams]):
             engine_kwargs["weights_dir"] = weights_path.parent
         # timm weights (`weights_path=None`) are loaded in the library
         if weights_path is not None:
-            # Route weight loading through checkpoint for Ultralytics and for resume flows.
-            load_from_checkpoint = is_ultralytics or has_model_revision
+            # Route weight loading through checkpoint for Ultralytics, Anomalib and for resume flows.
+            load_from_checkpoint = is_ultralytics or is_anomalib or has_model_revision
             if load_from_checkpoint and not is_huggingface:
                 engine_kwargs["checkpoint"] = weights_path
                 # Disable default pretrained loading when checkpoint controls initialization.
@@ -514,6 +518,9 @@ class GetiTuneTrainer(Execution[TrainingJobParams]):
                 # Fresh Lightning/HF training loads base weights via model init args.
                 model_cfg["init_args"]["pretrained"] = True
                 model_cfg["init_args"]["pretrained_weights"] = weights_path
+        elif is_anomalib:
+            # Fresh Anomalib training fits/starts from timm-managed pretrained backbones.
+            model_cfg["init_args"]["pretrained"] = True
 
         model_parser = ArgumentParser()
         model_parser.add_argument("--model", type=engine_cls.model_base_class)
@@ -784,6 +791,15 @@ class GetiTuneTrainer(Execution[TrainingJobParams]):
                 logger.info("Created {} variant record (id={})", fmt.value, variant.id)
         return created_variants
 
+    @staticmethod
+    def _uses_timm_pretrained_weights(model_architecture_id: str) -> bool:
+        """Return whether the architecture's pretrained weights are managed by timm."""
+        try:
+            manifest = ModelManifestService.get_model_manifest_by_id(model_architecture_id)
+        except ManifestNotFoundException:
+            return False
+        return isinstance(manifest.pretrained_weights, TimmPretrainedWeights)
+
     def execute(self, params: TrainingJobParams) -> None:
         training_start_time = datetime.now(UTC)
         project_id = params.project_id
@@ -795,7 +811,13 @@ class GetiTuneTrainer(Execution[TrainingJobParams]):
         )
 
         weights_path = None
-        if not TimmManifestProvider.is_timm_id(params.model_architecture_id):
+        # timm-managed weights are fetched by the library, not by the application's
+        # BaseWeightsService. When fine-tuning from a parent revision, the parent weights
+        # still need to be resolved locally.
+        uses_library_managed_weights = TimmManifestProvider.is_timm_id(params.model_architecture_id) or (
+            params.parent_model_revision_id is None and self._uses_timm_pretrained_weights(params.model_architecture_id)
+        )
+        if not uses_library_managed_weights:
             weights_path = self.prepare_weights(training_params=params)
         training_config, getitune_training_config = self.prepare_training_configuration(
             training_params=params, task=task

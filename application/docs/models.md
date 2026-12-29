@@ -264,6 +264,17 @@ Most of the metrics commonly used in research and industry are included.
 | Object Detection          | mAP@0.5-0.95 (and single mAP at the various thresholds)   |
 | Instance Segmentation     | mAP@0.5-0.95 (and single mAP at the various thresholds)   |
 
+### Anomaly detection models (Anomalib)
+
+Geti integrates Anomalib anomaly detection models (PaDiM, PatchCore and EfficientAd) as binary image-level
+classification, using a multiclass classification project with two exclusive labels, for example `Normal` and
+`Anomaly`. Anomaly detection is one-class/unsupervised: PaDiM and PatchCore are fitted on normal images only, and
+EfficientAd trains on normal images; anomalous images in the training subset are ignored. Validation and test subsets
+should contain both normal and anomalous images. Predictions are derived from the model's calibrated anomaly score
+mapped to the two classes, and evaluation uses the standard multiclass classification metrics. Anomalib models do not
+support XAI or tiling, do not expose pixel-level anomaly maps or masks in Geti, and use timm-pretrained backbones
+loaded by the training library rather than application-managed pretrained checkpoint downloads.
+
 ## Model deletion
 
 Model artifacts, especially the weights, can consume a significant amount of disk space.

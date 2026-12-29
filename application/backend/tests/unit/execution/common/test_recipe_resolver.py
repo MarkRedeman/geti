@@ -7,10 +7,16 @@ from unittest.mock import patch
 import pytest
 import yaml
 
-from app.execution.common.recipe_resolver import RecipeResolver
+from app.execution.common.recipe_resolver import ModelStatus, RecipeResolver
 from app.supported_models.timm import manifest_provider
 
 GETITUNE_RECIPE_ROOT = Path(__file__).parents[6] / "libraries" / "getitune" / "src" / "getitune" / "recipe"
+
+ANOMALIB_RECIPES = {
+    "image-classification-anomalib-padim": "anomalib_padim.yaml",
+    "image-classification-anomalib-patchcore": "anomalib_patchcore.yaml",
+    "image-classification-anomalib-efficient-ad": "anomalib_efficient_ad.yaml",
+}
 
 HF_CLASSIFICATION_RECIPES = {
     "image-classification-dinov3-vits": "dinov3_vits.yaml",
@@ -78,6 +84,34 @@ def test_hf_task_mapping_resolves_to_huggingface_recipe(manifest_id: str, relati
 
     assert path == GETITUNE_RECIPE_ROOT / relative_path
     assert yaml.safe_load(path.read_text())["backend"] == "huggingface"
+
+
+@pytest.mark.parametrize("manifest_id, recipe_name", ANOMALIB_RECIPES.items())
+def test_anomalib_mapping_registered(manifest_id: str, recipe_name: str) -> None:
+    entry = RecipeResolver.TEMPLATE_ID_MAPPING[manifest_id]
+
+    assert entry["recipe_path"] == f"classification/multi_class_cls/{recipe_name}"
+    assert entry["status"] == ModelStatus.ACTIVE
+    assert entry["default"] is False
+
+
+@pytest.mark.parametrize("manifest_id, recipe_name", ANOMALIB_RECIPES.items())
+def test_anomalib_classification_resolves_multiclass_recipe(tmp_path: Path, manifest_id: str, recipe_name: str) -> None:
+    recipe_dir = tmp_path / "classification" / "multi_class_cls"
+    recipe_dir.mkdir(parents=True)
+    (recipe_dir / recipe_name).touch()
+
+    path = RecipeResolver(tmp_path).resolve(manifest_id, "MULTI_CLASS_CLS")
+
+    assert path == recipe_dir / recipe_name
+
+
+@pytest.mark.parametrize("manifest_id, recipe_name", ANOMALIB_RECIPES.items())
+def test_anomalib_classification_recipe_exists_and_is_tagged(manifest_id: str, recipe_name: str) -> None:
+    path = RecipeResolver(GETITUNE_RECIPE_ROOT).resolve(manifest_id, "MULTI_CLASS_CLS")
+
+    assert path == GETITUNE_RECIPE_ROOT / "classification" / "multi_class_cls" / recipe_name
+    assert yaml.safe_load(path.read_text())["backend"] == "anomalib"
 
 
 @pytest.mark.parametrize(
