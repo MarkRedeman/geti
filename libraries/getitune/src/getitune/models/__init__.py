@@ -42,6 +42,7 @@ from getitune.backend.lightning.models import (
     VisionTransformer,
 )
 from getitune.backend.openvino.models import (
+    OVAnomalyDetectionModel,
     OVDetectionModel,
     OVInstanceSegmentationModel,
     OVKeypointDetectionModel,
@@ -94,6 +95,7 @@ __all__ = [
     "MaskRCNN",
     "MaskRCNNTV",
     "MobileNetV3",
+    "OVAnomalyDetectionModel",
     "OVDetectionModel",
     "OVInstanceSegmentationModel",
     "OVKeypointDetectionModel",

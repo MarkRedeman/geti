@@ -40,6 +40,7 @@ DEFAULT_CONFIG_PER_TASK = {
     TaskType.SEMANTIC_SEGMENTATION: RECIPE_PATH / "semantic_segmentation" / "litehrnet_18.yaml",
     TaskType.INSTANCE_SEGMENTATION: RECIPE_PATH / "instance_segmentation" / "rfdetr_seg_small.yaml",
     TaskType.KEYPOINT_DETECTION: RECIPE_PATH / "keypoint_detection" / "rtmpose_tiny.yaml",
+    TaskType.ANOMALY_DETECTION: RECIPE_PATH / "anomaly_detection" / "anomalib_padim.yaml",
 }
 
 
@@ -50,6 +51,7 @@ OVMODEL_PER_TASK = {
     TaskType.INSTANCE_SEGMENTATION: "getitune.backend.openvino.models.OVInstanceSegmentationModel",
     TaskType.SEMANTIC_SEGMENTATION: "getitune.backend.openvino.models.OVSegmentationModel",
     TaskType.KEYPOINT_DETECTION: "getitune.backend.openvino.models.OVKeypointDetectionModel",
+    TaskType.ANOMALY_DETECTION: "getitune.backend.openvino.models.OVAnomalyDetectionModel",
 }
 
 

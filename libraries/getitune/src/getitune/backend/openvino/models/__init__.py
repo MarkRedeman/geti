@@ -3,6 +3,7 @@
 
 """OpenVINO models implementation for all supported CV tasks."""
 
+from .anomaly import OVAnomalyDetectionModel
 from .base import OVModel
 from .detection import OVDetectionModel
 from .instance_segmentation import OVInstanceSegmentationModel
@@ -12,6 +13,7 @@ from .multilabel_classification import OVMultilabelClassificationModel
 from .segmentation import OVSegmentationModel
 
 __all__ = [
+    "OVAnomalyDetectionModel",
     "OVDetectionModel",
     "OVInstanceSegmentationModel",
     "OVKeypointDetectionModel",

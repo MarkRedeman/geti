@@ -1,0 +1,73 @@
+task: ANOMALY_DETECTION
+input_size:
+  - 256
+  - 256
+unannotated_items_ratio: 0.0
+train_subset:
+  subset_name: train
+  batch_size: 8
+  num_workers: 2
+  augmentations_cpu:
+    - class_path: torchvision.transforms.v2.Resize
+      init_args:
+        size: $(input_size)
+  augmentations_gpu:
+    - class_path: kornia.augmentation.Normalize
+      init_args:
+        mean:
+          - 0.485
+          - 0.456
+          - 0.406
+        std:
+          - 0.229
+          - 0.224
+          - 0.225
+  sampler:
+    class_path: torch.utils.data.RandomSampler
+    init_args: null
+
+val_subset:
+  subset_name: val
+  batch_size: 8
+  num_workers: 2
+  augmentations_cpu:
+    - class_path: torchvision.transforms.v2.Resize
+      init_args:
+        size: $(input_size)
+  augmentations_gpu:
+    - class_path: kornia.augmentation.Normalize
+      init_args:
+        mean:
+          - 0.485
+          - 0.456
+          - 0.406
+        std:
+          - 0.229
+          - 0.224
+          - 0.225
+  sampler:
+    class_path: torch.utils.data.RandomSampler
+    init_args: null
+
+test_subset:
+  subset_name: test
+  batch_size: 8
+  num_workers: 1
+  augmentations_cpu:
+    - class_path: torchvision.transforms.v2.Resize
+      init_args:
+        size: $(input_size)
+  augmentations_gpu:
+    - class_path: kornia.augmentation.Normalize
+      init_args:
+        mean:
+          - 0.485
+          - 0.456
+          - 0.406
+        std:
+          - 0.229
+          - 0.224
+          - 0.225
+  sampler:
+    class_path: torch.utils.data.RandomSampler
+    init_args: null

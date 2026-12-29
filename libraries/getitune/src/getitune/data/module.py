@@ -405,6 +405,7 @@ class DataModule(LightningDataModule):
             TaskType.INSTANCE_SEGMENTATION: "instance_segmentation.yaml",
             TaskType.SEMANTIC_SEGMENTATION: "semantic_segmentation.yaml",
             TaskType.KEYPOINT_DETECTION: "keypoint_detection.yaml",
+            TaskType.ANOMALY_DETECTION: "anomaly_detection.yaml",
         }
 
         config_file = task_to_data_config_file.get(self.task)

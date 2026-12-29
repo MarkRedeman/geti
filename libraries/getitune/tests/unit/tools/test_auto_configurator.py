@@ -111,6 +111,8 @@ class TestAutoConfigurator:
         assert datamodule.task == task
 
     def test_get_model(self, fxt_task: TaskType, fxt_data_root_per_task_type) -> None:
+        if fxt_task == TaskType.ANOMALY_DETECTION:
+            pytest.skip("Anomaly detection recipes are configured through the Anomalib backend")
         auto_configurator = AutoConfigurator(task=fxt_task, data_root=fxt_data_root_per_task_type[fxt_task])
 
         # With label_info

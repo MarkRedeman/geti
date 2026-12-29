@@ -107,6 +107,7 @@ class OVEngine(Engine):
             "detection": TaskType.DETECTION,
             "instance_segmentation": TaskType.INSTANCE_SEGMENTATION,
             "keypoint_detection": TaskType.KEYPOINT_DETECTION,
+            "anomaly_detection": TaskType.ANOMALY_DETECTION,
         }
 
         tree = Elet.parse(ir_xml)
@@ -163,6 +164,7 @@ class OVEngine(Engine):
             "detection": TaskType.DETECTION,
             "instance_segmentation": TaskType.INSTANCE_SEGMENTATION,
             "keypoint_detection": TaskType.KEYPOINT_DETECTION,
+            "anomaly_detection": TaskType.ANOMALY_DETECTION,
         }
 
         onnx_model = onnx.load(str(onnx_path), load_external_data=False)

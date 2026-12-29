@@ -28,4 +28,5 @@ DATA_KEYS_BY_TASK: dict[TaskType, tuple[str, ...]] = {
     TaskType.INSTANCE_SEGMENTATION: ("bbox_xyxy", "mask", "label"),
     TaskType.KEYPOINT_DETECTION: ("keypoints", "label"),
     TaskType.SEMANTIC_SEGMENTATION: ("mask",),
+    TaskType.ANOMALY_DETECTION: ("label",),
 }

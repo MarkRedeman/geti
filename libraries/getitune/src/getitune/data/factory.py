@@ -100,5 +100,10 @@ class DatasetFactory:
 
                 return KeypointDetectionDataset(**common_kwargs)
 
+            case TaskType.ANOMALY_DETECTION:
+                from .dataset.anomaly_detection import AnomalyDetectionDataset
+
+                return AnomalyDetectionDataset(**common_kwargs)
+
             case _:
                 raise NotImplementedError(task)

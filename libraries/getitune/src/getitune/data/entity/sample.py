@@ -209,6 +209,37 @@ class InstanceSegmentationSample(BaseSample):
         )
 
 
+@register_pytree_node
+@register_sample
+class AnomalyDetectionSample(BaseSample):
+    """Sample for anomaly detection tasks with optional pixel-level anomaly polygons.
+
+    ``label`` is the image-level anomaly label (0 = normal, 1 = anomaly). ``polygons`` holds optional
+    ragged anomaly region polygons that are rasterized into a transient binary ``(1, H, W)`` mask.
+    """
+
+    subset: Subset = subset_field()
+    image: tv_tensors.Image | torch.Tensor = image_field(dtype=pl.UInt8(), channels_first=True)
+    label: torch.Tensor = label_field(dtype=pl.UInt16(), is_list=False)
+    polygons: np.ndarray | None = polygon_field(dtype=pl.Float32())
+    dm_image_info: DmImageInfo = image_info_field()
+
+    def __post_init__(self) -> None:
+        shape = (self.dm_image_info.height, self.dm_image_info.width)
+        mask = np.zeros(shape, dtype=np.uint8)
+        label_value = int(self.label.item()) if isinstance(self.label, torch.Tensor) else int(self.label)
+        if label_value == 1 and self.polygons is not None and len(self.polygons) > 0:
+            bitmap = polygon_to_bitmap(self.polygons, *shape)
+            mask = bitmap.any(axis=0).astype(np.uint8)
+        self.masks = tv_tensors.Mask(torch.from_numpy(mask).unsqueeze(0))
+
+        self.img_info = ImageInfo(
+            img_idx=0,
+            img_shape=shape,
+            ori_shape=shape,
+        )
+
+
 class InstanceSegmentationPolygonSample(BaseSample):
     """Instance segmentation sample that keeps polygons instead of dense masks.
 

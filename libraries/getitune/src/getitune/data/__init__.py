@@ -4,6 +4,7 @@
 """Module for data related objects, such as VisionDataset, DataEntity, DataModule, and Transforms."""
 
 from .dataset import (
+    AnomalyDetectionDataset,
     DetectionDataset,
     InstanceSegDataset,
     KeypointDetectionDataset,
@@ -15,6 +16,7 @@ from .dataset import (
 from .module import DataModule
 
 __all__ = [
+    "AnomalyDetectionDataset",
     "DataModule",
     "DetectionDataset",
     "InstanceSegDataset",

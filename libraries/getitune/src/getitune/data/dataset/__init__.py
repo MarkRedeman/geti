@@ -3,6 +3,7 @@
 
 """Module defines VisionDatasets."""
 
+from .anomaly_detection import AnomalyDetectionDataset
 from .classification import MulticlassClsDataset, MultilabelClsDataset
 from .detection import DetectionDataset
 from .instance_segmentation import InstanceSegDataset
@@ -11,6 +12,7 @@ from .segmentation import SegmentationDataset
 from .tile import TileDatasetFactory
 
 __all__ = [
+    "AnomalyDetectionDataset",
     "DetectionDataset",
     "InstanceSegDataset",
     "KeypointDetectionDataset",
