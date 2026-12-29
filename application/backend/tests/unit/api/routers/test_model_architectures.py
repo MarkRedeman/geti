@@ -19,7 +19,7 @@ class TestModelArchitecturesEndpoint:
 
         data = response.json()
         assert "model_architectures" in data
-        assert len(data["model_architectures"]) == 40
+        assert len(data["model_architectures"]) == 49
 
         # Verify structure of first detection model
         detection_model = next(
@@ -59,9 +59,9 @@ class TestModelArchitecturesEndpoint:
     @pytest.mark.parametrize(
         "task_filter, total_models",
         [
-            ("detection", 40),
-            ("instance_segmentation", 25),
-            ("classification", 25),
+            ("detection", 49),
+            ("instance_segmentation", 30),
+            ("classification", 30),
             ("anomaly_detection", 3),
         ],
     )

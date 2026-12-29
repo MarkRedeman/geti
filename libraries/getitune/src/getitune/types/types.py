@@ -21,6 +21,11 @@ try:
 except ImportError:  # ultralytics not installed
     UltralyticsModel = None  # type: ignore[assignment, misc]
 
+try:
+    from getitune.backend.libreyolo.models.base import LibreYOLOModel
+except ImportError:  # libreyolo not installed
+    LibreYOLOModel = None  # type: ignore[assignment, misc]
+
 METRICS = dict[str, float]
 ANNOTATIONS = list[BaseSample]
 DATA = DataModule | PathLike
@@ -28,14 +33,14 @@ DATA = DataModule | PathLike
 if TYPE_CHECKING:
     # Static view: assume every optional backend is available so annotations
     # referring to MODEL type-check against all model classes.
-    MODEL = LightningModel | OVModel | UltralyticsModel | HFModel | PathLike
+    MODEL = LightningModel | OVModel | UltralyticsModel | LibreYOLOModel | HFModel | PathLike
 else:
     # Runtime view: build the union from whichever optional backends
     # imported. Hugging Face is a standard dependency, so HFModel is always
-    # part of the union; only Ultralytics (an optional extra) needs the
-    # None-check dance.
+    # part of the union; only Ultralytics and LibreYOLO (optional extras) need
+    # the None-check dance.
     MODEL = functools.reduce(
         operator.or_,
-        [m for m in (UltralyticsModel,) if m is not None],
+        [m for m in (UltralyticsModel, LibreYOLOModel) if m is not None],
         LightningModel | OVModel | HFModel | PathLike,
     )

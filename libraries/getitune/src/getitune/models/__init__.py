@@ -54,6 +54,21 @@ from getitune.backend.openvino.models import (
 )
 
 try:
+    from getitune.backend.libreyolo.models import (
+        LibreYOLOClassificationModel,
+        LibreYOLODetectionModel,
+        LibreYOLOInstSegModel,
+        LibreYOLOModel,
+        LibreYOLOSemanticSegmentationModel,
+    )
+except ImportError:
+    LibreYOLOClassificationModel = None  # type: ignore[assignment]
+    LibreYOLODetectionModel = None  # type: ignore[assignment]
+    LibreYOLOInstSegModel = None  # type: ignore[assignment]
+    LibreYOLOModel = None  # type: ignore[assignment]
+    LibreYOLOSemanticSegmentationModel = None  # type: ignore[assignment]
+
+try:
     from getitune.backend.ultralytics.models import (
         UltralyticsDetectionModel,
         UltralyticsInstSegModel,
@@ -113,6 +128,17 @@ __all__ = [
     "TimmModel",
     "VisionTransformer",
 ]
+
+if LibreYOLOModel is not None:
+    __all__.extend(
+        [
+            "LibreYOLOClassificationModel",
+            "LibreYOLODetectionModel",
+            "LibreYOLOInstSegModel",
+            "LibreYOLOModel",
+            "LibreYOLOSemanticSegmentationModel",
+        ]
+    )
 
 if UltralyticsDetectionModel is not None:
     __all__.extend(

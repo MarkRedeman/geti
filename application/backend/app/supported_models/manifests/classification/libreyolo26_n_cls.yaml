@@ -1,0 +1,61 @@
+id: image-classification-libreyolo26-n
+name: LibreYOLO26-N-CLS
+license:
+  name: Apache 2.0
+  url: https://www.apache.org/licenses/LICENSE-2.0
+pretrained_weights:
+  source: direct_link
+  url: https://huggingface.co/LibreYOLO/LibreYOLO26n-cls/resolve/main/LibreYOLO26n-cls.pt
+  sha_sum: b8f0e817321e6a21cc9d246ce4efc71a5a13778daf3720e132a5bc6bc4c23958
+description: LibreYOLO26-N-CLS is the nano LibreYOLO26 image classification model.
+stats:
+  gigaflops: 0.6
+  trainable_parameters: 2.87
+  benchmark_metrics:
+    imagenet_top1_accuracy: 73.36
+    imagenet_top5_accuracy: 91.47
+capabilities:
+  tiling: false
+  xai: false
+hyperparameters:
+  training:
+    learning_rate: 0.0005
+    weight_decay: 0.05
+    max_epochs: 50
+    early_stopping:
+      enable: false
+    batch_size: 64
+    input_size_width: 224
+    input_size_height: 224
+    allowed_values_input_size:
+    - 224
+    scheduler:
+      type: cosine_annealing
+      warmup:
+        enable: true
+        epochs: 2
+    gradient_clip:
+      enable: true
+      max_grad_norm: 10.0
+    gradient_accumulation:
+      enable: false
+  dataset_preparation:
+    evaluation:
+      metric: accuracy
+    augmentation:
+      random_resize_crop:
+        enable: true
+        crop_ratio_range:
+        - 0.5
+        - 1.0
+        aspect_ratio_range:
+        - 0.75
+        - 1.34
+      random_horizontal_flip:
+        enable: true
+        probability: 0.5
+      color_jitter:
+        enable: false
+      random_erasing:
+        enable: true
+        probability: 0.4

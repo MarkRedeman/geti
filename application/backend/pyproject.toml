@@ -52,9 +52,9 @@ dependencies = [
 # - cpu: only CPU training (no GPU support)
 # - xpu: support training on compatible Intel GPUs
 # - cuda: support training on compatible NVIDIA GPUs
-cpu = ["accelerate>=1.1.0,<2", "getitune[cpu,ultralytics,anomalib]"]
-xpu = ["accelerate>=1.1.0,<2", "getitune[xpu,ultralytics,anomalib]"]
-cuda = ["accelerate>=1.1.0,<2", "getitune[cuda,ultralytics,anomalib]"]
+cpu = ["accelerate>=1.1.0,<2", "getitune[cpu,ultralytics,anomalib,libreyolo]"]
+xpu = ["accelerate>=1.1.0,<2", "getitune[xpu,ultralytics,anomalib,libreyolo]"]
+cuda = ["accelerate>=1.1.0,<2", "getitune[cuda,ultralytics,anomalib,libreyolo]"]
 
 mqtt = [
     "paho-mqtt~=2.1.0",

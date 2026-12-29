@@ -204,6 +204,36 @@ class TestGetiConfigConverterConvert:
 
         assert result["model"]["init_args"]["optimizer"]["init_args"]["lr"] == 0.01
 
+    def test_convert_libreyolo_recipe_to_plain_execution_config(self) -> None:
+        """LibreYOLO conversion maps Geti parameters to LibreYOLO engine config."""
+        geti_cfg = _make_geti_config(
+            model_manifest_id="object-detection-libreyolo26-n",
+            hyper_parameters={
+                "training": {
+                    "batch_size": 4,
+                    "max_epochs": 5,
+                    "learning_rate": 0.0008,
+                    "early_stopping": {"enable": True, "patience": 3},
+                    "input_size_height": 640,
+                    "input_size_width": 640,
+                },
+                "dataset_preparation": {
+                    "augmentation": {"mosaic": {"enable": True, "probability": 0.8, "scale": 0.5, "translate": 0.1}}
+                },
+            },
+        )
+        result = GetiConfigConverter.convert(geti_cfg)
+        assert result["backend"] == "libreyolo"
+        assert result["task"] == "DETECTION"
+        assert result["model"]["class_path"] == "getitune.backend.libreyolo.models.detection.LibreYOLODetectionModel"
+        assert result["model"]["init_args"]["model_name"] == "LibreYOLO26n.pt"
+        assert result["training"]["lr0"] == 0.0008
+        assert result["training"]["epochs"] == 5
+        assert result["training"]["batch"] == 4
+        assert result["training"]["patience"] == 3
+        assert result["max_epochs"] == 5
+        assert result["data"]["train_subset"]["batch_size"] == 4
+
     def test_convert_huggingface_recipe_to_plain_execution_config(self) -> None:
         """HF conversion resolves recipe data and maps Geti parameters without Lightning objects."""
         from getitune.utils import get_getitune_root_path

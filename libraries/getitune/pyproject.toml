@@ -119,6 +119,9 @@ ultralytics = [
 anomalib = [
     "anomalib[openvino]>=2.9,<3",
 ]
+libreyolo = [
+    "libreyolo[onnx]>=1.10.0,<2",
+]
 
 docs = [
     "furo",

@@ -87,6 +87,10 @@ class Model:
             "AnomalibClassification",
             "Classification",
             "DETRInstSeg",
+            "LibreYOLOClassification",
+            "LibreYOLODetection",
+            "LibreYOLOInstanceSegmentation",
+            "LibreYOLOSemanticSegmentation",
             "MaskRCNN",
             "SSD",
             "Segmentation",
@@ -94,7 +98,7 @@ class Model:
         }:
             self.raise_error(
                 "ONNXRuntimeAdapter is only supported for AnomalibAnomalyDetection, AnomalibClassification,"
-                " Classification, DETRInstSeg, MaskRCNN, SSD, Segmentation, and YOLODETR wrappers",
+                " Classification, DETRInstSeg, LibreYOLO, MaskRCNN, SSD, Segmentation, and YOLODETR wrappers",
             )
 
         self.inputs = self.inference_adapter.get_input_layers()

@@ -500,6 +500,7 @@ class GetiTuneTrainer(Execution[TrainingJobParams]):
         is_huggingface = engine_cls.backend_name == "huggingface"
         is_ultralytics = engine_cls.backend_name == "ultralytics"
         is_anomalib = engine_cls.backend_name == "anomalib"
+        is_libreyolo = engine_cls.backend_name == "libreyolo"
         engine_kwargs: dict[str, Any] = {
             "work_dir": self._data_dir / f"getitune-workspace-{model_id}",
             "device": getitune_device_type,
@@ -508,8 +509,8 @@ class GetiTuneTrainer(Execution[TrainingJobParams]):
             engine_kwargs["weights_dir"] = weights_path.parent
         # timm weights (`weights_path=None`) are loaded in the library
         if weights_path is not None:
-            # Route weight loading through checkpoint for Ultralytics, Anomalib and for resume flows.
-            load_from_checkpoint = is_ultralytics or is_anomalib or has_model_revision
+            # Route weight loading through checkpoint for Ultralytics, Anomalib, LibreYOLO and for resume flows.
+            load_from_checkpoint = is_ultralytics or is_anomalib or is_libreyolo or has_model_revision
             if load_from_checkpoint and not is_huggingface:
                 engine_kwargs["checkpoint"] = weights_path
                 # Disable default pretrained loading when checkpoint controls initialization.

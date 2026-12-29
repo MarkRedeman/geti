@@ -78,6 +78,31 @@ class RecipeResolver:
             "status": ModelStatus.ACTIVE,
             "default": False,
         },
+        "image-classification-libreyolo26-n": {
+            "recipe_path": "classification/multi_class_cls/libreyolo26_n_cls.yaml",
+            "status": ModelStatus.ACTIVE,
+            "default": False,
+        },
+        "image-classification-libreyolo26-s": {
+            "recipe_path": "classification/multi_class_cls/libreyolo26_s_cls.yaml",
+            "status": ModelStatus.ACTIVE,
+            "default": False,
+        },
+        "image-classification-libreyolo26-m": {
+            "recipe_path": "classification/multi_class_cls/libreyolo26_m_cls.yaml",
+            "status": ModelStatus.ACTIVE,
+            "default": False,
+        },
+        "image-classification-libreyolo26-l": {
+            "recipe_path": "classification/multi_class_cls/libreyolo26_l_cls.yaml",
+            "status": ModelStatus.ACTIVE,
+            "default": False,
+        },
+        "image-classification-libreyolo26-xl": {
+            "recipe_path": "classification/multi_class_cls/libreyolo26_xl_cls.yaml",
+            "status": ModelStatus.ACTIVE,
+            "default": False,
+        },
         "image-classification-dinov3-vits": {
             "recipe_path": "classification/multi_class_cls/dinov3_vits.yaml",
             "status": ModelStatus.ACTIVE,
@@ -294,6 +319,51 @@ class RecipeResolver:
             "status": ModelStatus.ACTIVE,
             "default": False,
         },
+        "object-detection-libreyolo9-t": {
+            "recipe_path": "detection/libreyolo9_t.yaml",
+            "status": ModelStatus.ACTIVE,
+            "default": False,
+        },
+        "object-detection-libreyolo9-s": {
+            "recipe_path": "detection/libreyolo9_s.yaml",
+            "status": ModelStatus.ACTIVE,
+            "default": False,
+        },
+        "object-detection-libreyolo9-m": {
+            "recipe_path": "detection/libreyolo9_m.yaml",
+            "status": ModelStatus.ACTIVE,
+            "default": False,
+        },
+        "object-detection-libreyolo9-c": {
+            "recipe_path": "detection/libreyolo9_c.yaml",
+            "status": ModelStatus.ACTIVE,
+            "default": False,
+        },
+        "object-detection-libreyolo26-n": {
+            "recipe_path": "detection/libreyolo26_n.yaml",
+            "status": ModelStatus.ACTIVE,
+            "default": False,
+        },
+        "object-detection-libreyolo26-s": {
+            "recipe_path": "detection/libreyolo26_s.yaml",
+            "status": ModelStatus.ACTIVE,
+            "default": False,
+        },
+        "object-detection-libreyolo26-m": {
+            "recipe_path": "detection/libreyolo26_m.yaml",
+            "status": ModelStatus.ACTIVE,
+            "default": False,
+        },
+        "object-detection-libreyolo26-l": {
+            "recipe_path": "detection/libreyolo26_l.yaml",
+            "status": ModelStatus.ACTIVE,
+            "default": False,
+        },
+        "object-detection-libreyolo26-xl": {
+            "recipe_path": "detection/libreyolo26_xl.yaml",
+            "status": ModelStatus.ACTIVE,
+            "default": False,
+        },
         "object-detection-yolo11-n": {
             "recipe_path": "detection/yolo11_n.yaml",
             "status": ModelStatus.ACTIVE,
@@ -442,6 +512,31 @@ class RecipeResolver:
         },
         "instance-segmentation-yolo26-x": {
             "recipe_path": "instance_segmentation/yolo26_x_seg.yaml",
+            "status": ModelStatus.ACTIVE,
+            "default": False,
+        },
+        "instance-segmentation-libreyolo26-n": {
+            "recipe_path": "instance_segmentation/libreyolo26_n_seg.yaml",
+            "status": ModelStatus.ACTIVE,
+            "default": False,
+        },
+        "instance-segmentation-libreyolo26-s": {
+            "recipe_path": "instance_segmentation/libreyolo26_s_seg.yaml",
+            "status": ModelStatus.ACTIVE,
+            "default": False,
+        },
+        "instance-segmentation-libreyolo26-m": {
+            "recipe_path": "instance_segmentation/libreyolo26_m_seg.yaml",
+            "status": ModelStatus.ACTIVE,
+            "default": False,
+        },
+        "instance-segmentation-libreyolo26-l": {
+            "recipe_path": "instance_segmentation/libreyolo26_l_seg.yaml",
+            "status": ModelStatus.ACTIVE,
+            "default": False,
+        },
+        "instance-segmentation-libreyolo26-xl": {
+            "recipe_path": "instance_segmentation/libreyolo26_xl_seg.yaml",
             "status": ModelStatus.ACTIVE,
             "default": False,
         },
