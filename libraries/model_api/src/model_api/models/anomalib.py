@@ -170,8 +170,9 @@ class AnomalibAnomalyDetection(AnomalyDetection):
     Metadata is read from the exported model using the standard Geti ``model_info``
     keys (``labels``, preprocessing settings) and Anomalib keys
     (``anomalib_image_threshold``, ``anomalib_pixel_threshold``,
-    ``anomalib_normalization_scale``, ``anomalib_task``, and
-    ``anomalib_outputs_normalized``). Explicit configuration takes precedence.
+    ``anomalib_normalization_scale``, ``anomalib_pixel_normalization_scale``,
+    ``anomalib_task``, and ``anomalib_outputs_normalized``). Explicit configuration
+    takes precedence.
 
     ``pred_score`` is the calibrated image-level anomaly probability in ``[0, 1]``
     (``1`` means anomalous), not the confidence of the predicted label. This differs
@@ -194,6 +195,7 @@ class AnomalibAnomalyDetection(AnomalyDetection):
     """
 
     __model__ = "AnomalibAnomalyDetection"
+    _pixel_normalization_scale: float | None = None
 
     def __init__(
         self,
@@ -202,6 +204,20 @@ class AnomalibAnomalyDetection(AnomalyDetection):
         preload: bool = False,
     ) -> None:
         super().__init__(inference_adapter, configuration, preload=preload)
+
+    def _apply_anomalib_metadata_defaults(self) -> None:
+        super()._apply_anomalib_metadata_defaults()
+        raw_value = self._read_rt_info("anomalib_pixel_normalization_scale")
+        if raw_value is None:
+            self._pixel_normalization_scale = None
+            return
+        try:
+            value = float(raw_value)
+        except ValueError:
+            self.logger.warning(f"Ignoring invalid Anomalib metadata anomalib_pixel_normalization_scale={raw_value!r}")
+            self._pixel_normalization_scale = None
+            return
+        self._pixel_normalization_scale = value if np.isfinite(value) and value > 0 else None
 
     @classmethod
     def parameters(cls) -> dict[str, Any]:
@@ -400,6 +416,10 @@ class AnomalibAnomalyDetection(AnomalyDetection):
         image_threshold = self._finite_param(self.params.image_threshold, 0.5)
         pixel_threshold = self._finite_param(self.params.pixel_threshold, 0.5)
         normalization_scale = self._finite_param(self.params.normalization_scale, 1.0)
+        pixel_normalization_scale = self._finite_param(
+            self._pixel_normalization_scale if self._pixel_normalization_scale is not None else normalization_scale,
+            normalization_scale,
+        )
         decision_threshold = float(
             np.clip(self._finite_param(self.params.confidence_threshold, 0.5), 0.0, 1.0),
         )
@@ -414,14 +434,12 @@ class AnomalibAnomalyDetection(AnomalyDetection):
                 mask_binary = (map_normalized >= decision_threshold).astype(np.uint8)
             else:
                 p_anomaly = float(self._calibrate(raw_score, image_threshold, normalization_scale))
-                map_normalized = self._calibrate(map_values, pixel_threshold, normalization_scale)
+                map_normalized = self._calibrate(map_values, pixel_threshold, pixel_normalization_scale)
                 mask_binary = (map_normalized >= decision_threshold).astype(np.uint8)
         else:
             if "pred_score" in outputs:
                 raw_score = self._finite_first(outputs["pred_score"])
-                map_values = (
-                    self._spatial_array(outputs["anomaly_map"]) if "anomaly_map" in outputs else None
-                )
+                map_values = self._spatial_array(outputs["anomaly_map"]) if "anomaly_map" in outputs else None
             else:
                 raw_score, map_values = self._extract_single_output(outputs)
             if normalized:
@@ -430,7 +448,9 @@ class AnomalibAnomalyDetection(AnomalyDetection):
             else:
                 p_anomaly = float(self._calibrate(raw_score, image_threshold, normalization_scale))
                 map_normalized = (
-                    None if map_values is None else self._calibrate(map_values, pixel_threshold, normalization_scale)
+                    None
+                    if map_values is None
+                    else self._calibrate(map_values, pixel_threshold, pixel_normalization_scale)
                 )
             mask_binary = None if map_normalized is None else (map_normalized >= decision_threshold).astype(np.uint8)
 

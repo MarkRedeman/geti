@@ -190,6 +190,7 @@ def test_extract_thresholds_reads_post_processor_buffers() -> None:
     assert thresholds["image_threshold"] == pytest.approx(0.7)
     assert thresholds["pixel_threshold"] == pytest.approx(0.6)
     assert thresholds["normalization_scale"] == pytest.approx(3.0)
+    assert thresholds["pixel_normalization_scale"] == pytest.approx(2.0)
 
 
 def test_extract_thresholds_falls_back_on_nan_and_zero_range() -> None:
@@ -209,6 +210,7 @@ def test_extract_thresholds_falls_back_on_nan_and_zero_range() -> None:
     assert thresholds["image_threshold"] == pytest.approx(0.5)
     assert thresholds["pixel_threshold"] == pytest.approx(0.5)
     assert thresholds["normalization_scale"] == pytest.approx(1.0)
+    assert thresholds["pixel_normalization_scale"] == pytest.approx(1.0)
 
 
 def test_load_checkpoint_uses_anomalib_load_from_checkpoint(

@@ -129,6 +129,7 @@ class TestAnomalibModelExporterMetadata:
         assert metadata[("model_info", "anomalib_image_threshold")] == "0.7"
         assert metadata[("model_info", "anomalib_pixel_threshold")] == "0.6"
         assert metadata[("model_info", "anomalib_normalization_scale")] == "2.5"
+        assert metadata[("model_info", "anomalib_pixel_normalization_scale")] == "2.5"
         assert metadata[("model_info", "anomalib_task")] == "classification"
         assert metadata[("model_info", "anomalib_outputs_normalized")] == "True"
         assert all(isinstance(value, str) for value in metadata.values())
@@ -144,6 +145,16 @@ class TestAnomalibModelExporterMetadata:
         assert extended[("model_info", "input_dtype")] == "u8"
         assert extended[("model_info", "intensity_mode")] == "scale_to_unit"
         assert extended[("model_info", "anomalib_image_threshold")] == "0.7"
+
+    def test_pixel_normalization_scale_metadata(self) -> None:
+        exporter = AnomalibModelExporter(
+            task_level_export_parameters=_export_parameters(),
+            data_input_params=_data_input_params(),
+            normalization_scale=2.5,
+            pixel_normalization_scale=0.75,
+        )
+        assert exporter.metadata[("model_info", "anomalib_normalization_scale")] == "2.5"
+        assert exporter.metadata[("model_info", "anomalib_pixel_normalization_scale")] == "0.75"
 
     def test_nan_thresholds_are_sanitized(self) -> None:
         exporter = _make_exporter(image_threshold=float("nan"), normalization_scale=float("nan"))
@@ -175,6 +186,7 @@ class TestAnomalibModelExporterMetadata:
         assert metadata[("model_info", "anomalib_image_threshold")] == "0.7"
         assert metadata[("model_info", "anomalib_pixel_threshold")] == "0.6"
         assert metadata[("model_info", "anomalib_normalization_scale")] == "2.5"
+        assert metadata[("model_info", "anomalib_pixel_normalization_scale")] == "2.5"
         assert metadata[("model_info", "anomalib_outputs_normalized")] == "True"
         assert metadata[("model_info", "nms_execute")] == "False"
         assert ("model_info", "confidence_threshold") not in metadata

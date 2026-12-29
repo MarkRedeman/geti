@@ -429,11 +429,17 @@ class AnomalibModel:
             normalization_scale = scale if math.isfinite(scale) and scale > 0 else 1.0
         else:
             normalization_scale = 1.0
+        if pixel_min is not None and pixel_max is not None:
+            pixel_scale = pixel_max - pixel_min
+            pixel_normalization_scale = pixel_scale if math.isfinite(pixel_scale) and pixel_scale > 0 else 1.0
+        else:
+            pixel_normalization_scale = normalization_scale
 
         return {
             "image_threshold": safe_image_threshold,
             "pixel_threshold": safe_pixel_threshold,
             "normalization_scale": normalization_scale,
+            "pixel_normalization_scale": pixel_normalization_scale,
             "image_min": image_min if image_min is not None else 0.0,
             "image_max": image_max if image_max is not None else 1.0,
             "pixel_min": pixel_min if pixel_min is not None else 0.0,
@@ -490,6 +496,7 @@ class AnomalibModel:
             image_threshold=thresholds["image_threshold"],
             pixel_threshold=thresholds["pixel_threshold"],
             normalization_scale=thresholds["normalization_scale"],
+            pixel_normalization_scale=thresholds["pixel_normalization_scale"],
             outputs_normalized=outputs_normalized,
             resize_mode="standard",
             pad_value=0,

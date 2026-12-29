@@ -183,6 +183,31 @@ class TestMetadata:
         adapter.load_model.assert_called_once()
 
 
+class TestPixelNormalizationScaleMetadata:
+    def test_raw_anomaly_map_uses_embedded_pixel_scale(self):
+        metadata = {
+            **_ANOMALIB_METADATA,
+            "anomalib_image_threshold": "0.5",
+            "anomalib_normalization_scale": "2.0",
+            "anomalib_pixel_threshold": "0.5",
+            "anomalib_pixel_normalization_scale": "10.0",
+            "anomalib_outputs_normalized": "False",
+        }
+        model = _make_model(metadata=metadata, configuration={}, outputs=_FOUR_OUTPUTS)
+        anomaly_map = np.zeros((1, 1, 32, 32), dtype=np.float32)
+        anomaly_map[...] = 5.0
+        outputs = {
+            "pred_score": np.array([1.0], dtype=np.float32),
+            "pred_label": np.array([0]),
+            "pred_mask": np.zeros((1, 1, 32, 32), dtype=bool),
+            "anomaly_map": anomaly_map,
+        }
+        result = model.postprocess(outputs, {"original_shape": (32, 32, 3)})
+        assert result.anomaly_map is not None
+        assert result.anomaly_map.max() == pytest.approx(242, abs=1)
+        assert result.pred_score == pytest.approx(0.75, abs=0.01)
+
+
 class TestFourOutputPostprocess:
     def test_normalized_four_outputs_return_anomaly_result(self):
         metadata = {

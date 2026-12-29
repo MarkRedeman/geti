@@ -32,6 +32,7 @@ keys (`model_type="AnomalibAnomalyDetection"`, `task_type="anomaly_detection"`,
 - `anomalib_model_name`, `anomalib_learning_type`, `anomalib_task`
 - `anomalib_image_threshold`, `anomalib_pixel_threshold`
 - `anomalib_normalization_scale`
+- `anomalib_pixel_normalization_scale`
 - `anomalib_outputs_normalized` (`"True"`/`"False"`)
 
 Explicit configuration passed to the wrapper takes precedence over embedded
@@ -48,7 +49,8 @@ Two output contracts are supported:
 - A single raw score or anomaly map tensor. Raw scores are calibrated with
   `p_anomaly = clip((raw_score - (image_threshold - normalization_scale / 2)) / normalization_scale, 0, 1)`.
   Raw anomaly maps are normalized the same way using `pixel_threshold` and
-  `normalization_scale`, then thresholded at `0.5` for the mask.
+  `pixel_normalization_scale` (falling back to `normalization_scale` for older
+  exports), then thresholded at `0.5` for the mask.
 
 Result contract:
 

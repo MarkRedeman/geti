@@ -73,6 +73,7 @@ class AnomalibModelExporter(ModelExporter):
         image_threshold: Raw image-level anomaly threshold.
         pixel_threshold: Raw pixel-level anomaly threshold.
         normalization_scale: Image score normalization scale (min-max range).
+        pixel_normalization_scale: Pixel anomaly-map normalization scale (min-max range).
         anomalib_task: Anomalib task string (defaults to ``"classification"``).
         resize_mode: Resize strategy embedded in export metadata.
         pad_value: Padding value embedded in metadata.
@@ -90,6 +91,7 @@ class AnomalibModelExporter(ModelExporter):
         image_threshold: float = 0.5,
         pixel_threshold: float = 0.5,
         normalization_scale: float = 1.0,
+        pixel_normalization_scale: float | None = None,
         anomalib_task: str = "classification",
         outputs_normalized: bool = True,
         resize_mode: Literal["crop", "standard", "fit_to_window", "fit_to_window_letterbox"] = "standard",
@@ -114,6 +116,12 @@ class AnomalibModelExporter(ModelExporter):
         self.normalization_scale = _safe_float(normalization_scale, 1.0)
         if self.normalization_scale <= 0:
             self.normalization_scale = 1.0
+        self.pixel_normalization_scale = _safe_float(
+            pixel_normalization_scale if pixel_normalization_scale is not None else self.normalization_scale,
+            self.normalization_scale,
+        )
+        if self.pixel_normalization_scale <= 0:
+            self.pixel_normalization_scale = 1.0
         self.anomalib_task = anomalib_task
         self.outputs_normalized = bool(outputs_normalized)
 
@@ -128,6 +136,7 @@ class AnomalibModelExporter(ModelExporter):
                 ("model_info", "anomalib_image_threshold"): _float_to_string(self.image_threshold),
                 ("model_info", "anomalib_pixel_threshold"): _float_to_string(self.pixel_threshold),
                 ("model_info", "anomalib_normalization_scale"): _float_to_string(self.normalization_scale),
+                ("model_info", "anomalib_pixel_normalization_scale"): _float_to_string(self.pixel_normalization_scale),
                 ("model_info", "anomalib_task"): str(self.anomalib_task),
                 ("model_info", "anomalib_outputs_normalized"): str(self.outputs_normalized),
             }

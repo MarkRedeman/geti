@@ -141,6 +141,7 @@ Geti `TaskLevelExportParameters` metadata plus:
 | `model_info/anomalib_image_threshold`  | Raw image-level anomaly threshold                   |
 | `model_info/anomalib_pixel_threshold`  | Raw pixel-level anomaly threshold                   |
 | `model_info/anomalib_normalization_scale` | Image min-max scale used for normalization       |
+| `model_info/anomalib_pixel_normalization_scale` | Pixel anomaly-map min-max scale used for normalization |
 | `model_info/anomalib_task`             | `classification` (Option A) or `anomaly_detection` (Option B) |
 | `model_info/anomalib_outputs_normalized` | `True` when exported scores are already post-processed (`pred_score` normalized); single-output raw exports are `False` |
 
