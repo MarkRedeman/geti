@@ -1,0 +1,32 @@
+id: anomaly-detection-anomalib-ganomaly
+name: Anomalib GANomaly
+
+license:
+  name: Apache 2.0
+  url: https://www.apache.org/licenses/LICENSE-2.0.txt
+
+pretrained_weights:
+  source: timm
+
+description: "GANomaly via Anomalib is an unsupervised image anomaly detection model that trains an adversarial autoencoder on normal images and scores test images by reconstruction and latent-vector error. Geti exposes it natively as anomaly detection: only normal images are used for training, and inference returns an image-level anomaly score and label together with a pixel-level anomaly map and mask for defect localization. The Anomalib implementation is Apache-2.0 licensed; any pretrained backbone is loaded through timm under its own license."
+stats:
+  gigaflops: 10.0
+  trainable_parameters: 20.0
+  benchmark_metrics: {}
+capabilities:
+  xai: false
+  tiling: false
+hyperparameters:
+  training:
+    learning_rate: 0.0001
+    weight_decay: 1e-05
+    max_epochs: 10
+    batch_size: 16
+    early_stopping:
+      enable: false
+    scheduler:
+      type: reduce_lr_on_plateau
+      warmup:
+        enable: false
+    input_size_width: 256
+    input_size_height: 256

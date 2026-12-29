@@ -2,7 +2,6 @@
 # SPDX-License-Identifier: Apache-2.0
 import json
 from pathlib import Path
-from types import SimpleNamespace
 from typing import Any
 from unittest.mock import MagicMock
 from uuid import uuid4, uuid5
@@ -10,7 +9,7 @@ from uuid import uuid4, uuid5
 import polars as pl
 import pytest
 
-from app.models import Label, Task, TaskType
+from app.models import Label, Project, Task, TaskType
 from app.models.shape import FullImage, Polygon
 from app.services import DatasetRevisionService
 
@@ -144,7 +143,9 @@ class TestGetRevisionAnnotations:
                 Label(id=uuid4(), name="Anomaly", color="#E96115"),
             ],
         )
-        project = SimpleNamespace(id=project_id, task=task)
+        project = MagicMock(spec=Project)
+        project.id = project_id
+        project.task = task
 
         labels, annotations = fxt_service.get_revision_annotations(project, revision_id, item_id)
 

@@ -168,6 +168,41 @@ class RecipeResolver:
             "status": ModelStatus.ACTIVE,
             "default": False,
         },
+        "image-classification-anomalib-stfpm": {
+            "recipe_path": "classification/multi_class_cls/anomalib_stfpm.yaml",
+            "status": ModelStatus.ACTIVE,
+            "default": False,
+        },
+        "image-classification-anomalib-reverse-distillation": {
+            "recipe_path": "classification/multi_class_cls/anomalib_reverse_distillation.yaml",
+            "status": ModelStatus.ACTIVE,
+            "default": False,
+        },
+        "image-classification-anomalib-fastflow": {
+            "recipe_path": "classification/multi_class_cls/anomalib_fastflow.yaml",
+            "status": ModelStatus.ACTIVE,
+            "default": False,
+        },
+        "image-classification-anomalib-cfa": {
+            "recipe_path": "classification/multi_class_cls/anomalib_cfa.yaml",
+            "status": ModelStatus.ACTIVE,
+            "default": False,
+        },
+        "image-classification-anomalib-uflow": {
+            "recipe_path": "classification/multi_class_cls/anomalib_uflow.yaml",
+            "status": ModelStatus.ACTIVE,
+            "default": False,
+        },
+        "image-classification-anomalib-ganomaly": {
+            "recipe_path": "classification/multi_class_cls/anomalib_ganomaly.yaml",
+            "status": ModelStatus.ACTIVE,
+            "default": False,
+        },
+        "image-classification-anomalib-supersimplenet": {
+            "recipe_path": "classification/multi_class_cls/anomalib_supersimplenet.yaml",
+            "status": ModelStatus.ACTIVE,
+            "default": False,
+        },
         # DETECTION
         "object-detection-atss-mobilenet-v2": {
             "recipe_path": "detection/atss_mobilenetv2.yaml",
@@ -578,6 +613,41 @@ class RecipeResolver:
         },
         "anomaly-detection-anomalib-efficient-ad": {
             "recipe_path": "anomaly_detection/anomalib_efficient_ad.yaml",
+            "status": ModelStatus.ACTIVE,
+            "default": False,
+        },
+        "anomaly-detection-anomalib-stfpm": {
+            "recipe_path": "anomaly_detection/anomalib_stfpm.yaml",
+            "status": ModelStatus.ACTIVE,
+            "default": False,
+        },
+        "anomaly-detection-anomalib-reverse-distillation": {
+            "recipe_path": "anomaly_detection/anomalib_reverse_distillation.yaml",
+            "status": ModelStatus.ACTIVE,
+            "default": False,
+        },
+        "anomaly-detection-anomalib-fastflow": {
+            "recipe_path": "anomaly_detection/anomalib_fastflow.yaml",
+            "status": ModelStatus.ACTIVE,
+            "default": False,
+        },
+        "anomaly-detection-anomalib-cfa": {
+            "recipe_path": "anomaly_detection/anomalib_cfa.yaml",
+            "status": ModelStatus.ACTIVE,
+            "default": False,
+        },
+        "anomaly-detection-anomalib-uflow": {
+            "recipe_path": "anomaly_detection/anomalib_uflow.yaml",
+            "status": ModelStatus.ACTIVE,
+            "default": False,
+        },
+        "anomaly-detection-anomalib-ganomaly": {
+            "recipe_path": "anomaly_detection/anomalib_ganomaly.yaml",
+            "status": ModelStatus.ACTIVE,
+            "default": False,
+        },
+        "anomaly-detection-anomalib-supersimplenet": {
+            "recipe_path": "anomaly_detection/anomalib_supersimplenet.yaml",
             "status": ModelStatus.ACTIVE,
             "default": False,
         },

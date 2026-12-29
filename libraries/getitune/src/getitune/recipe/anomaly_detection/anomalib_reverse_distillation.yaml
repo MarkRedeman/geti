@@ -1,0 +1,60 @@
+backend: anomalib
+task: ANOMALY_DETECTION
+
+model:
+  class_path: getitune.backend.anomalib.models.anomaly.AnomalibAnomalyDetectionModel
+  init_args:
+    model_name: ReverseDistillation
+    pretrained: true
+    imgsz: 256
+    model_kwargs: {}
+
+engine:
+  device: auto
+
+training:
+  epochs: 10
+  batch: 16
+  lr: 0.0001
+  weight_decay: 0.0001
+  patience: 0
+
+export:
+  format: OPENVINO
+  precision: FP32
+  confidence_threshold: 0.5
+
+data: ../_base_/data/anomaly_detection.yaml
+
+overrides:
+  data:
+    input_size:
+      - 256
+      - 256
+    train_subset:
+      batch_size: 166
+      augmentations_cpu:
+        - class_path: torchvision.transforms.v2.Resize
+          init_args:
+            size: $(input_size)
+      augmentations_gpu: []
+      sampler:
+        class_path: torch.utils.data.SequentialSampler
+    val_subset:
+      batch_size: 166
+      augmentations_cpu:
+        - class_path: torchvision.transforms.v2.Resize
+          init_args:
+            size: $(input_size)
+      augmentations_gpu: []
+      sampler:
+        class_path: torch.utils.data.SequentialSampler
+    test_subset:
+      batch_size: 166
+      augmentations_cpu:
+        - class_path: torchvision.transforms.v2.Resize
+          init_args:
+            size: $(input_size)
+      augmentations_gpu: []
+      sampler:
+        class_path: torch.utils.data.SequentialSampler

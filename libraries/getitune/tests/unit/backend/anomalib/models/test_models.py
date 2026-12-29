@@ -356,3 +356,18 @@ def test_ensure_validation_metrics_leaves_existing_metrics_untouched() -> None:
     evaluator_no_metrics = SimpleNamespace(val_metrics=None)
     classification_model._ensure_validation_metrics(SimpleNamespace(evaluator=evaluator_no_metrics))
     assert len(evaluator_no_metrics.val_metrics) == 1
+
+
+def test_sanitize_classification_evaluator_drops_mask_metrics() -> None:
+    from anomalib.metrics import AUROC, F1Score
+
+    image_metric = AUROC(fields=["pred_score", "gt_label"], prefix="image_")
+    pixel_metric = AUROC(fields=["anomaly_map", "gt_mask"], prefix="pixel_")
+    mask_f1 = F1Score(fields=["pred_mask", "gt_mask"], prefix="pixel_")
+    evaluator = SimpleNamespace(val_metrics=[image_metric, pixel_metric], test_metrics=[image_metric, mask_f1])
+    model = AnomalibClassificationModel("Padim", ["Normal", "Anomaly"])
+
+    model._sanitize_classification_evaluator(SimpleNamespace(evaluator=evaluator))
+
+    assert list(evaluator.val_metrics) == [image_metric]
+    assert list(evaluator.test_metrics) == [image_metric]

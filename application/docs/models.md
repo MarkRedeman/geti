@@ -269,10 +269,11 @@ Most of the metrics commonly used in research and industry are included.
 
 ### Anomaly detection models (Anomalib)
 
-Geti supports anomaly detection as a native task (`anomaly_detection`) with three Anomalib models: PaDiM, PatchCore
-and EfficientAd. Projects train on normal images; validation and test subsets should contain both normal and
-anomalous images. PaDiM and PatchCore are one-class models fitted on normal images only, and EfficientAd trains on
-normal images, so anomalous images in the training subset are not used. Inference returns an image-level anomaly
+Geti supports anomaly detection as a native task (`anomaly_detection`) with Anomalib models including PaDiM,
+PatchCore, EfficientAd, STFPM, Reverse Distillation, FastFlow, CFA, U-Flow, GANomaly and SuperSimpleNet. Projects
+train on normal images; validation and test subsets should contain both normal and anomalous images. PaDiM and
+PatchCore are one-class models fitted on normal images only, and the trainable models also train on normal images,
+so anomalous images in the training subset are not used. Inference returns an image-level anomaly
 score and label, plus a pixel-level anomaly map and mask for defect localization. Evaluation reports image-level and
 pixel-level metrics (AUROC and F1). When viewing predictions on dataset media, the annotator overlays a colorized
 anomaly heatmap on the image and exposes the decision threshold in the toolbar; changing the threshold updates the

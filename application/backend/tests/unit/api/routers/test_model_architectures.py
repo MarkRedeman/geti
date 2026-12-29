@@ -61,8 +61,8 @@ class TestModelArchitecturesEndpoint:
         [
             ("detection", 49),
             ("instance_segmentation", 30),
-            ("classification", 30),
-            ("anomaly_detection", 3),
+            ("classification", 37),
+            ("anomaly_detection", 10),
         ],
     )
     def test_get_model_architectures_various_tasks(self, fxt_client: TestClient, task_filter, total_models):
@@ -93,6 +93,13 @@ class TestModelArchitecturesEndpoint:
             "anomaly-detection-anomalib-padim",
             "anomaly-detection-anomalib-patchcore",
             "anomaly-detection-anomalib-efficient-ad",
+            "anomaly-detection-anomalib-stfpm",
+            "anomaly-detection-anomalib-reverse-distillation",
+            "anomaly-detection-anomalib-fastflow",
+            "anomaly-detection-anomalib-cfa",
+            "anomaly-detection-anomalib-uflow",
+            "anomaly-detection-anomalib-ganomaly",
+            "anomaly-detection-anomalib-supersimplenet",
         }
         assert data["top_picks"] == {
             "balance": "anomaly-detection-anomalib-padim",

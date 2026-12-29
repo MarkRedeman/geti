@@ -11,6 +11,21 @@ ANOMALIB_MANIFESTS = {
     "image-classification-anomalib-padim": {"name": "Anomalib PaDiM", "max_epochs": 1, "batch_size": 32},
     "image-classification-anomalib-patchcore": {"name": "Anomalib PatchCore", "max_epochs": 1, "batch_size": 32},
     "image-classification-anomalib-efficient-ad": {"name": "Anomalib EfficientAd", "max_epochs": 10, "batch_size": 1},
+    "image-classification-anomalib-stfpm": {"name": "Anomalib STFPM", "max_epochs": 10, "batch_size": 32},
+    "image-classification-anomalib-reverse-distillation": {
+        "name": "Anomalib Reverse Distillation",
+        "max_epochs": 10,
+        "batch_size": 16,
+    },
+    "image-classification-anomalib-fastflow": {"name": "Anomalib FastFlow", "max_epochs": 10, "batch_size": 32},
+    "image-classification-anomalib-cfa": {"name": "Anomalib CFA", "max_epochs": 10, "batch_size": 32},
+    "image-classification-anomalib-uflow": {"name": "Anomalib U-Flow", "max_epochs": 10, "batch_size": 16},
+    "image-classification-anomalib-ganomaly": {"name": "Anomalib GANomaly", "max_epochs": 10, "batch_size": 16},
+    "image-classification-anomalib-supersimplenet": {
+        "name": "Anomalib SuperSimpleNet",
+        "max_epochs": 10,
+        "batch_size": 16,
+    },
 }
 
 

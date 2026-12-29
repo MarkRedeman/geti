@@ -201,9 +201,8 @@ class AnomalibModel:
             self._module = self._build_module()
         return self._module
 
-    def _build_module(self) -> object:
-        """Instantiate the configured Anomalib model class."""
-        model_cls = get_model_class(self.model_name)
+    def _build_constructor_kwargs(self, model_cls: type[Any], *, pretrained: bool | None = None) -> dict[str, Any]:
+        """Build constructor kwargs shared by initial module creation and checkpoint loading."""
         kwargs = copy.deepcopy(self.model_kwargs)
         configure_pre_processor = getattr(model_cls, "configure_pre_processor", None)
         if callable(configure_pre_processor):
@@ -226,12 +225,18 @@ class AnomalibModel:
         if "pre_processor" in parameters or accepts_kwargs:
             kwargs.setdefault("pre_processor", preprocessor)
 
+        requested_pretrained = self.pretrained if pretrained is None else pretrained
         if "pre_trained" in parameters or accepts_kwargs:
             if "pre_trained" not in kwargs and "pretrained" not in kwargs:
-                kwargs["pre_trained"] = self.pretrained
+                kwargs["pre_trained"] = requested_pretrained
         elif "pretrained" in parameters and "pretrained" not in kwargs:
-            kwargs["pretrained"] = self.pretrained
+            kwargs["pretrained"] = requested_pretrained
+        return kwargs
 
+    def _build_module(self) -> object:
+        """Instantiate the configured Anomalib model class."""
+        model_cls = get_model_class(self.model_name)
+        kwargs = self._build_constructor_kwargs(model_cls)
         logger.info(
             "Building Anomalib model: %s (learning_type=%s, fit_only=%s, imgsz=%d)",
             self.model_name,
@@ -241,7 +246,35 @@ class AnomalibModel:
         )
         module = model_cls(**kwargs)
         self._ensure_validation_metrics(module)
+        self._sanitize_classification_evaluator(module)
         return module
+
+    def _sanitize_classification_evaluator(self, module: object) -> None:
+        """Drop pixel/mask metrics from classification evaluators when no masks are available."""
+        if self.task != "classification":
+            return
+        evaluator = getattr(module, "evaluator", None)
+        if evaluator is None:
+            return
+        unavailable_fields = {"gt_mask", "pred_mask", "anomaly_map", "pred_label"}
+        try:
+            from torch.nn import ModuleList
+        except ImportError:
+            return
+        for attribute in ("val_metrics", "test_metrics"):
+            metrics = getattr(evaluator, attribute, None)
+            if not metrics:
+                continue
+            filtered = []
+            for metric in metrics:
+                fields = getattr(metric, "fields", None)
+                if isinstance(fields, (list, tuple, set)) and unavailable_fields.intersection(fields):
+                    continue
+                filtered.append(metric)
+            try:
+                setattr(evaluator, attribute, ModuleList(filtered))
+            except (AttributeError, TypeError, ValueError):
+                logger.debug("Could not filter %s for %s", attribute, type(module).__name__, exc_info=True)
 
     def _ensure_validation_metrics(self, module: object) -> None:
         """Expose validation metrics when a model's evaluator has no val metrics.
@@ -277,8 +310,10 @@ class AnomalibModel:
     def _load_from_checkpoint(self, path: Path) -> object:
         model_cls = get_model_class(self.model_name)
         logger.info("Loading Anomalib checkpoint: %s", path)
-        module = model_cls.load_from_checkpoint(str(path), map_location="cpu", weights_only=False)
+        kwargs = self._build_constructor_kwargs(model_cls, pretrained=False)
+        module = model_cls.load_from_checkpoint(str(path), map_location="cpu", weights_only=False, **kwargs)
         self._ensure_validation_metrics(module)
+        self._sanitize_classification_evaluator(module)
         return module
 
     def load_checkpoint(self, weights_path: PathLike) -> None:
@@ -328,12 +363,14 @@ class AnomalibModel:
             if module is not None and hasattr(module, "forward"):
                 logger.info("Loaded Anomalib torch artifact: %s", path)
                 self._ensure_validation_metrics(module)
+                self._sanitize_classification_evaluator(module)
                 self._module = module
                 return
 
         if hasattr(loaded, "forward"):
             logger.info("Loaded Anomalib module object: %s", path)
             self._ensure_validation_metrics(loaded)
+            self._sanitize_classification_evaluator(loaded)
             self._module = loaded
             return
 

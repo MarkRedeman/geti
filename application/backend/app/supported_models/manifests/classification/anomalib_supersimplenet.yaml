@@ -1,0 +1,32 @@
+id: image-classification-anomalib-supersimplenet
+name: Anomalib SuperSimpleNet
+
+license:
+  name: Apache 2.0
+  url: https://www.apache.org/licenses/LICENSE-2.0.txt
+
+pretrained_weights:
+  source: timm
+
+description: "SuperSimpleNet via Anomalib is an unsupervised image anomaly detection model that trains a segmentation-style student network with synthetic anomalies on normal images and scores test images by segmentation output. Geti exposes it as binary image-level classification (Normal vs Anomaly): only normal images are used to train the model, and predictions are derived from the calibrated anomaly score. The Anomalib implementation is Apache-2.0 licensed; any pretrained backbone is loaded through timm under its own license."
+stats:
+  gigaflops: 18.0
+  trainable_parameters: 60.0
+  benchmark_metrics: {}
+capabilities:
+  xai: false
+  tiling: false
+hyperparameters:
+  training:
+    learning_rate: 0.0001
+    weight_decay: 0.0001
+    max_epochs: 10
+    batch_size: 16
+    early_stopping:
+      enable: false
+    scheduler:
+      type: reduce_lr_on_plateau
+      warmup:
+        enable: false
+    input_size_width: 256
+    input_size_height: 256

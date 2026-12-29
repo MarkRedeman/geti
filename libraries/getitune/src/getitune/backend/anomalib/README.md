@@ -19,8 +19,9 @@ Anomalib models produce an anomaly score, not class logits. This backend exposes
 them through Geti's existing multi-class classification flow by requiring a
 two-label **Normal / Anomaly** contract:
 
-- Label names are matched case-insensitively (`normal`, `good`, `background`
-  for Normal; `anomaly`, `anomalous`, `defect`, `bad` for Anomaly). If the
+- Label names are matched case-insensitively (`normal`, `good`, `background`,
+  `ok`, `healthy` for Normal; `anomaly`, `anomalous`, `defect`, `bad`, `abnormal`
+  for Anomaly). If the
   mapping is ambiguous, label index `0` is treated as Normal and index `1` as
   Anomaly with a warning.
 - The anomaly score is converted to a two-class probability vector with the
@@ -43,7 +44,10 @@ Native anomaly detection uses the `ANOMALY_DETECTION` task and
 `AnomalibAnomalyDetectionModel`:
 
 - Recipes live under `recipe/anomaly_detection/` (`anomalib_padim.yaml`,
-  `anomalib_patchcore.yaml`, `anomalib_efficient_ad.yaml`) with `backend: anomalib`,
+  `anomalib_patchcore.yaml`, `anomalib_efficient_ad.yaml`, `anomalib_stfpm.yaml`,
+  `anomalib_reverse_distillation.yaml`, `anomalib_fastflow.yaml`,
+  `anomalib_cfa.yaml`, `anomalib_uflow.yaml`, `anomalib_ganomaly.yaml`,
+  `anomalib_supersimplenet.yaml`) with `backend: anomalib`,
   `task: ANOMALY_DETECTION`, and model class path
   `getitune.backend.anomalib.models.anomaly.AnomalibAnomalyDetectionModel`.
 - The same two-label Normal/Anomaly contract is validated via
@@ -105,19 +109,19 @@ Model names are matched case-insensitively and ignore underscores/hyphens
 | `Patchcore`        | one-class     | yes                 | Tier 1       |
 | `EfficientAd`      | train         | no                  | Tier 1       |
 | `Draem`            | train         | no                  |              |
-| `ReverseDistillation` | train      | no                  |              |
-| `Fastflow`         | train         | no                  |              |
-| `Cfa`              | train         | no                  |              |
+| `ReverseDistillation` | train      | no                  | Supported    |
+| `Fastflow`         | train         | no                  | Supported    |
+| `Cfa`              | train         | no                  | Supported    |
 | `Cflow`            | train         | no                  |              |
 | `Csflow`           | train         | no                  |              |
 | `Dfkde`            | train         | no                  |              |
 | `Dfm`              | train         | no                  |              |
 | `Dsr`              | train         | no                  |              |
-| `Ganomaly`         | train         | no                  |              |
-| `Stfpm`            | train         | no                  |              |
-| `Uflow`            | train         | no                  |              |
+| `Ganomaly`         | train         | no                  | Supported    |
+| `Stfpm`            | train         | no                  | Supported    |
+| `Uflow`            | train         | no                  | Supported    |
 | `SuperADD`         | train         | no                  |              |
-| `Supersimplenet`   | train         | no                  |              |
+| `Supersimplenet`   | train         | no                  | Supported    |
 | `Rad`              | train         | no                  |              |
 | `Glass`            | train         | no                  |              |
 | `Dinomaly`         | train         | no                  |              |

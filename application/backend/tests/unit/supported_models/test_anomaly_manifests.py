@@ -30,6 +30,48 @@ ANOMALY_MANIFESTS = {
         "batch_size": 1,
         "weight_decay": 0.00001,
     },
+    "anomaly-detection-anomalib-stfpm": {
+        "name": "Anomalib STFPM",
+        "max_epochs": 10,
+        "batch_size": 32,
+        "weight_decay": 0.0001,
+    },
+    "anomaly-detection-anomalib-reverse-distillation": {
+        "name": "Anomalib Reverse Distillation",
+        "max_epochs": 10,
+        "batch_size": 16,
+        "weight_decay": 0.0001,
+    },
+    "anomaly-detection-anomalib-fastflow": {
+        "name": "Anomalib FastFlow",
+        "max_epochs": 10,
+        "batch_size": 32,
+        "weight_decay": 0.0001,
+    },
+    "anomaly-detection-anomalib-cfa": {
+        "name": "Anomalib CFA",
+        "max_epochs": 10,
+        "batch_size": 32,
+        "weight_decay": 0.0001,
+    },
+    "anomaly-detection-anomalib-uflow": {
+        "name": "Anomalib U-Flow",
+        "max_epochs": 10,
+        "batch_size": 16,
+        "weight_decay": 0.0001,
+    },
+    "anomaly-detection-anomalib-ganomaly": {
+        "name": "Anomalib GANomaly",
+        "max_epochs": 10,
+        "batch_size": 16,
+        "weight_decay": 0.00001,
+    },
+    "anomaly-detection-anomalib-supersimplenet": {
+        "name": "Anomalib SuperSimpleNet",
+        "max_epochs": 10,
+        "batch_size": 16,
+        "weight_decay": 0.0001,
+    },
 }
 
 DIRECT_LINK_WEIGHTS = {

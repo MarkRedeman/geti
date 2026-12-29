@@ -16,12 +16,26 @@ ANOMALIB_RECIPES = {
     "image-classification-anomalib-padim": "anomalib_padim.yaml",
     "image-classification-anomalib-patchcore": "anomalib_patchcore.yaml",
     "image-classification-anomalib-efficient-ad": "anomalib_efficient_ad.yaml",
+    "image-classification-anomalib-stfpm": "anomalib_stfpm.yaml",
+    "image-classification-anomalib-reverse-distillation": "anomalib_reverse_distillation.yaml",
+    "image-classification-anomalib-fastflow": "anomalib_fastflow.yaml",
+    "image-classification-anomalib-cfa": "anomalib_cfa.yaml",
+    "image-classification-anomalib-uflow": "anomalib_uflow.yaml",
+    "image-classification-anomalib-ganomaly": "anomalib_ganomaly.yaml",
+    "image-classification-anomalib-supersimplenet": "anomalib_supersimplenet.yaml",
 }
 
 ANOMALY_DETECTION_RECIPES = {
     "anomaly-detection-anomalib-padim": "anomalib_padim.yaml",
     "anomaly-detection-anomalib-patchcore": "anomalib_patchcore.yaml",
     "anomaly-detection-anomalib-efficient-ad": "anomalib_efficient_ad.yaml",
+    "anomaly-detection-anomalib-stfpm": "anomalib_stfpm.yaml",
+    "anomaly-detection-anomalib-reverse-distillation": "anomalib_reverse_distillation.yaml",
+    "anomaly-detection-anomalib-fastflow": "anomalib_fastflow.yaml",
+    "anomaly-detection-anomalib-cfa": "anomalib_cfa.yaml",
+    "anomaly-detection-anomalib-uflow": "anomalib_uflow.yaml",
+    "anomaly-detection-anomalib-ganomaly": "anomalib_ganomaly.yaml",
+    "anomaly-detection-anomalib-supersimplenet": "anomalib_supersimplenet.yaml",
 }
 
 HF_CLASSIFICATION_RECIPES = {
