@@ -10,6 +10,7 @@ from app.models import DatasetItem, Label, Media, Task, TaskType
 from .converters import DatasetConverter
 from .domain import SampleMode
 from .factories import (
+    AnomalyDetectionSampleFactory,
     ClassificationSampleFactory,
     DetectionSampleFactory,
     InstanceSegmentationSampleFactory,
@@ -78,5 +79,7 @@ def _create_factory_for_task(task: Task, labels: Sequence[Label], sample_mode: S
             )
         case TaskType.INSTANCE_SEGMENTATION:
             return InstanceSegmentationSampleFactory(labels, sample_mode)
+        case TaskType.ANOMALY_DETECTION:
+            return AnomalyDetectionSampleFactory(labels, sample_mode)
         case _:
             raise ValueError(f"Unsupported task type: {task.task_type}")

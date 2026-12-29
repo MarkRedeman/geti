@@ -470,6 +470,22 @@ class RecipeResolver:
             "status": ModelStatus.ACTIVE,
             "default": False,
         },
+        # ANOMALY_DETECTION
+        "anomaly-detection-anomalib-padim": {
+            "recipe_path": "anomaly_detection/anomalib_padim.yaml",
+            "status": ModelStatus.ACTIVE,
+            "default": False,
+        },
+        "anomaly-detection-anomalib-patchcore": {
+            "recipe_path": "anomaly_detection/anomalib_patchcore.yaml",
+            "status": ModelStatus.ACTIVE,
+            "default": False,
+        },
+        "anomaly-detection-anomalib-efficient-ad": {
+            "recipe_path": "anomaly_detection/anomalib_efficient_ad.yaml",
+            "status": ModelStatus.ACTIVE,
+            "default": False,
+        },
     }
 
     def __init__(self, recipe_root: Path) -> None:

@@ -8,13 +8,14 @@ import pytest
 from getidata.categories import LabelCategories
 
 from app.datumaro_converter import (
+    AnomalyDetectionImportExportSample,
     DetectionImportExportSample,
     InstanceSegmentationImportExportSample,
     MulticlassClassificationImportExportSample,
     MultilabelClassificationImportExportSample,
 )
 from app.execution.dataset_import.sample_to_annotation import DatumaroSampleToGetiAnnotationConverter
-from app.models import FullImage, Label, Polygon, Rectangle
+from app.models import DatasetItemAnnotation, FullImage, Label, LabelReference, Polygon, Rectangle
 
 
 @pytest.fixture
@@ -308,6 +309,82 @@ class TestSegmentationConversion:
         # The kept polygon must keep its own label and confidence (index 1), not the skipped one's.
         assert result[0].labels[0].id == fxt_project_labels[1].id
         assert result[0].confidences == pytest.approx([0.92], abs=1e-6)
+
+
+class TestAnomalyDetectionConversion:
+    @pytest.fixture
+    def fxt_anomaly_labels(self) -> list[Label]:
+        return [
+            Label(id=uuid4(), name="Normal", color="#00FF00", hotkey=None),
+            Label(id=uuid4(), name="Anomaly", color="#FF0000", hotkey=None),
+        ]
+
+    @pytest.fixture
+    def fxt_anomaly_converter(self, fxt_anomaly_labels) -> DatumaroSampleToGetiAnnotationConverter:
+        return DatumaroSampleToGetiAnnotationConverter(
+            fxt_anomaly_labels,
+            LabelCategories(labels=("Normal", "Anomaly")),
+            None,
+        )
+
+    def test_convert_normal_full_image(self, fxt_anomaly_converter, fxt_anomaly_labels):
+        sample = AnomalyDetectionImportExportSample(label=0, polygons=np.array([], dtype=object), user_reviewed=True)
+
+        result = fxt_anomaly_converter.convert_sample(sample)
+
+        assert result == [
+            DatasetItemAnnotation(shape=FullImage(), labels=[LabelReference(id=fxt_anomaly_labels[0].id)])
+        ]
+
+    def test_convert_anomaly_full_image_with_polygons(self, fxt_anomaly_converter, fxt_anomaly_labels):
+        polygons = np.empty(2, dtype=object)
+        polygons[:] = [
+            np.asarray([[0.0, 0.0], [10.0, 0.0], [10.0, 10.0]], dtype=np.float32),
+            np.asarray([[20.0, 20.0], [30.0, 20.0], [30.0, 30.0]], dtype=np.float32),
+        ]
+        sample = AnomalyDetectionImportExportSample(label=1, polygons=polygons, user_reviewed=True)
+
+        result = fxt_anomaly_converter.convert_sample(sample)
+
+        assert len(result) == 3
+        assert result[0] == DatasetItemAnnotation(
+            shape=FullImage(), labels=[LabelReference(id=fxt_anomaly_labels[1].id)]
+        )
+        assert isinstance(result[1].shape, Polygon)
+        assert len(result[1].shape.points) == 3
+        assert result[1].labels == [LabelReference(id=fxt_anomaly_labels[1].id)]
+        assert result[1].confidences is None
+        assert isinstance(result[2].shape, Polygon)
+
+    def test_convert_anomaly_full_image_without_polygons(self, fxt_anomaly_converter, fxt_anomaly_labels):
+        sample = AnomalyDetectionImportExportSample(label=1, polygons=np.array([], dtype=object), user_reviewed=True)
+
+        result = fxt_anomaly_converter.convert_sample(sample)
+
+        assert result == [
+            DatasetItemAnnotation(shape=FullImage(), labels=[LabelReference(id=fxt_anomaly_labels[1].id)])
+        ]
+
+    def test_convert_none_label(self, fxt_anomaly_converter):
+        sample = AnomalyDetectionImportExportSample(
+            label=None, polygons=np.array([], dtype=object), user_reviewed=False
+        )
+
+        assert fxt_anomaly_converter.convert_sample(sample) is None
+
+    def test_skips_empty_polygons(self, fxt_anomaly_converter, fxt_anomaly_labels):
+        polygons = np.empty(2, dtype=object)
+        polygons[:] = [
+            np.empty((0, 2), dtype=np.float32),
+            np.asarray([[0.0, 0.0], [10.0, 0.0], [10.0, 10.0]], dtype=np.float32),
+        ]
+        sample = AnomalyDetectionImportExportSample(label=1, polygons=polygons, user_reviewed=True)
+
+        result = fxt_anomaly_converter.convert_sample(sample)
+
+        assert len(result) == 2
+        assert isinstance(result[1].shape, Polygon)
+        assert result[1].labels == [LabelReference(id=fxt_anomaly_labels[1].id)]
 
 
 class TestLabelMapping:

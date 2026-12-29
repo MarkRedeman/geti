@@ -197,7 +197,8 @@ class TestDatasetExporter:
                 as_zip=True,
             )
 
-    def test_export_dataset_geti(self, fxt_export: ExportDataset, fxt_staged_datasets_dir: Path):
+    @pytest.mark.parametrize("task_type", [TaskType.DETECTION, TaskType.ANOMALY_DETECTION])
+    def test_export_dataset_geti(self, task_type: TaskType, fxt_export: ExportDataset, fxt_staged_datasets_dir: Path):
         dataset = MagicMock(spec=Dataset)
         dataset_id = uuid4()
         project_id = uuid4()
@@ -205,9 +206,7 @@ class TestDatasetExporter:
         with (
             patch("app.execution.dataset_export.export.export_dataset") as mock_export_dataset,
         ):
-            target_dir = fxt_export.export_dataset(
-                dataset_id, dataset, DatasetFormat.GETI, TaskType.DETECTION, project_id
-            )
+            target_dir = fxt_export.export_dataset(dataset_id, dataset, DatasetFormat.GETI, task_type, project_id)
 
             assert target_dir
             assert target_dir == fxt_staged_datasets_dir / str(dataset_id)

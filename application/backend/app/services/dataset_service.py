@@ -29,6 +29,7 @@ from app.models import (
 from app.models.dataset import DatasetStatistics
 from app.models.dataset_item import DatasetItemSortBy
 from app.models.media import MediaAdapter, OmePlane, SortDirection, VideoFrame
+from app.models.task import ANOMALY_ANOMALY_LABEL_INDEX, ANOMALY_NORMAL_LABEL_INDEX
 from app.repositories import DatasetItemRepository, DatasetViewRepository
 from app.services.media_service import MediaService
 from app.services.ome.materialization import OmeTrainingMaterializer
@@ -253,7 +254,7 @@ class DatasetService(BaseSessionManagedService):
     ) -> None:
         """Validate annotations without requiring a persisted media item."""
         DatasetService._validate_annotations_labels(annotations=annotations, labels=labels)
-        DatasetService._validate_annotation_shapes(annotations=annotations, task=task)
+        DatasetService._validate_annotation_shapes(annotations=annotations, task=task, labels=labels)
         DatasetService._validate_annotations_coordinates(
             annotations=annotations, media_width=media_width, media_height=media_height
         )
@@ -267,7 +268,11 @@ class DatasetService(BaseSessionManagedService):
                     raise AnnotationValidationError(f"Label {str(annotation_label.id)} is not found in the project.")
 
     @staticmethod
-    def _validate_annotation_shapes(annotations: list[DatasetItemAnnotation], task: Task) -> None:  # noqa: C901, PLR0912
+    def _validate_annotation_shapes(  # noqa: C901, PLR0912
+        annotations: list[DatasetItemAnnotation],
+        task: Task,
+        labels: Sequence[Label] | None = None,
+    ) -> None:
         match task.task_type:
             case TaskType.CLASSIFICATION:
                 if len(annotations) == 0:
@@ -304,6 +309,46 @@ class DatasetService(BaseSessionManagedService):
                         raise AnnotationValidationError(
                             "Segmentation project doesn't allow more than one label per annotation."
                         )
+            case TaskType.ANOMALY_DETECTION:
+                project_labels = labels if labels is not None else task.labels
+                valid_label_ids = (
+                    {
+                        project_labels[ANOMALY_NORMAL_LABEL_INDEX].id,
+                        project_labels[ANOMALY_ANOMALY_LABEL_INDEX].id,
+                    }
+                    if len(project_labels) > ANOMALY_ANOMALY_LABEL_INDEX
+                    else None
+                )
+                anomaly_label_id = (
+                    project_labels[ANOMALY_ANOMALY_LABEL_INDEX].id if valid_label_ids is not None else None
+                )
+                full_image_annotations = 0
+                for annotation in annotations:
+                    if len(annotation.labels) != 1:
+                        raise AnnotationValidationError(
+                            "Anomaly detection project requires exactly one label per annotation."
+                        )
+                    match annotation.shape:
+                        case FullImage():
+                            full_image_annotations += 1
+                            if full_image_annotations > 1:
+                                raise AnnotationValidationError(
+                                    "Anomaly detection project doesn't allow more than one full_image annotation."
+                                )
+                            if valid_label_ids is not None and annotation.labels[0].id not in valid_label_ids:
+                                raise AnnotationValidationError(
+                                    "Anomaly detection full_image annotations must use either the normal or anomaly "
+                                    "label."
+                                )
+                        case Polygon():
+                            if anomaly_label_id is not None and annotation.labels[0].id != anomaly_label_id:
+                                raise AnnotationValidationError(
+                                    "Anomaly detection polygon annotations must use the anomaly label."
+                                )
+                        case _:
+                            raise AnnotationValidationError(
+                                "Anomaly detection project supports only full_image and polygon shapes."
+                            )
 
     @staticmethod
     def _validate_annotations_coordinates(

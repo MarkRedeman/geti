@@ -9,6 +9,8 @@ import pytest
 from getidata import LazyImage
 
 from app.datumaro_converter import (
+    AnomalyDetectionImportExportSample,
+    AnomalyDetectionTrainingSample,
     DetectionImportExportSample,
     DetectionTrainingSample,
     InstanceSegmentationImportExportSample,
@@ -20,7 +22,20 @@ from app.datumaro_converter import (
     SampleMode,
     convert_dataset,
 )
-from app.models import DatasetItemSubset, Image, MediaType, Task, TaskType
+from app.models import (
+    DatasetItem,
+    DatasetItemAnnotation,
+    DatasetItemSubset,
+    FullImage,
+    Image,
+    Label,
+    LabelReference,
+    MediaType,
+    Point,
+    Polygon,
+    Task,
+    TaskType,
+)
 from app.models.media import ImageFormat
 
 
@@ -270,3 +285,144 @@ def test_convert_instance_segmentation_dataset(
     )
     assert get_media_path.call_count == 2
     get_media_path.assert_has_calls([call(media)] * 2)
+
+
+@pytest.mark.parametrize(
+    "sample_mode, sample_type, media_attr",
+    [
+        (SampleMode.TRAINING, AnomalyDetectionTrainingSample, "image"),
+        (SampleMode.IMPORT_EXPORT, AnomalyDetectionImportExportSample, "media"),
+    ],
+)
+def test_convert_anomaly_detection_dataset(sample_mode, sample_type, media_attr) -> None:
+    project_id = uuid4()
+    labels = [
+        Label(id=uuid4(), project_id=project_id, name="Normal", color="#00FF00", hotkey="n"),
+        Label(id=uuid4(), project_id=project_id, name="Anomaly", color="#FF0000", hotkey="a"),
+    ]
+    media = Image(
+        id=uuid4(),
+        project_id=project_id,
+        type=MediaType.IMAGE,
+        name="test",
+        width=200,
+        height=100,
+        format=ImageFormat.JPG,
+        size=1024,
+        source_id=None,
+    )
+
+    def _item(annotation_data: list[DatasetItemAnnotation] | None) -> DatasetItem:
+        return DatasetItem(
+            id=uuid4(),
+            project_id=project_id,
+            annotation_data=annotation_data,
+            subset=DatasetItemSubset.VALIDATION,
+            subset_assigned_at=None,
+            user_reviewed=annotation_data is not None,
+            prediction_model_id=None,
+        )
+
+    normal_ref = LabelReference(id=labels[0].id)
+    anomaly_ref = LabelReference(id=labels[1].id)
+    polygon = Polygon(points=[Point(x=0, y=0), Point(x=10, y=0), Point(x=10, y=10)])
+    normal_item = _item([DatasetItemAnnotation(labels=[normal_ref], shape=FullImage())])
+    anomaly_polygon_item = _item([DatasetItemAnnotation(labels=[anomaly_ref], shape=polygon)])
+    anomaly_full_image_item = _item([DatasetItemAnnotation(labels=[anomaly_ref], shape=FullImage())])
+    unannotated_item = _item(None)
+
+    get_dataset_items_and_media = MagicMock(
+        side_effect=[
+            [
+                (normal_item, media),
+                (anomaly_polygon_item, media),
+                (anomaly_full_image_item, media),
+                (unannotated_item, media),
+            ],
+            [],
+        ]
+    )
+    get_media_path = MagicMock(side_effect=["path1", "path2", "path3", "path4"])
+
+    dataset = convert_dataset(
+        task=Task(task_type=TaskType.ANOMALY_DETECTION),
+        labels=labels,
+        get_dataset_items_and_media=get_dataset_items_and_media,
+        get_media_path=get_media_path,
+        sample_mode=sample_mode,
+    )
+
+    media_attr_info = f"{media_attr}_info"
+    assert len(dataset) == 4
+    assert isinstance(dataset[0], sample_type)
+    assert dataset[0].label == 0
+    assert len(dataset[0].polygons) == 0
+    assert getattr(dataset[0], media_attr) == LazyImage("path1")
+    assert getattr(dataset[0], media_attr_info).width == 200
+    assert getattr(dataset[0], media_attr_info).height == 100
+
+    assert isinstance(dataset[1], sample_type)
+    assert dataset[1].label == 1
+    assert len(dataset[1].polygons) == 1
+    np.testing.assert_array_equal(dataset[1].polygons[0], np.array([[0, 0], [10, 0], [10, 10]], dtype=np.float32))
+
+    assert isinstance(dataset[2], sample_type)
+    assert dataset[2].label == 1
+    assert len(dataset[2].polygons) == 0
+
+    assert isinstance(dataset[3], sample_type)
+    assert dataset[3].label is None
+    assert len(dataset[3].polygons) == 0
+
+    if sample_mode is SampleMode.IMPORT_EXPORT:
+        assert dataset[0].user_reviewed is True
+        assert dataset[1].user_reviewed is True
+        assert dataset[3].user_reviewed is False
+
+
+def test_convert_anomaly_detection_ignores_normal_polygon_and_unknown_labels() -> None:
+    project_id = uuid4()
+    labels = [
+        Label(id=uuid4(), project_id=project_id, name="Normal", color="#00FF00"),
+        Label(id=uuid4(), project_id=project_id, name="Anomaly", color="#FF0000"),
+    ]
+    media = Image(
+        id=uuid4(),
+        project_id=project_id,
+        type=MediaType.IMAGE,
+        name="test",
+        width=200,
+        height=100,
+        format=ImageFormat.JPG,
+        size=1024,
+        source_id=None,
+    )
+
+    def _item(annotation_data: list[DatasetItemAnnotation]) -> DatasetItem:
+        return DatasetItem(
+            id=uuid4(),
+            project_id=project_id,
+            annotation_data=annotation_data,
+            subset=DatasetItemSubset.VALIDATION,
+            subset_assigned_at=None,
+            user_reviewed=True,
+            prediction_model_id=None,
+        )
+
+    polygon = Polygon(points=[Point(x=0, y=0), Point(x=10, y=0), Point(x=10, y=10)])
+    normal_polygon_item = _item([DatasetItemAnnotation(labels=[LabelReference(id=labels[0].id)], shape=polygon)])
+    unknown_label_item = _item([DatasetItemAnnotation(labels=[LabelReference(id=uuid4())], shape=FullImage())])
+
+    dataset = convert_dataset(
+        task=Task(task_type=TaskType.ANOMALY_DETECTION),
+        labels=labels,
+        get_dataset_items_and_media=MagicMock(
+            side_effect=[[(normal_polygon_item, media), (unknown_label_item, media)], []]
+        ),
+        get_media_path=MagicMock(side_effect=["path1", "path2"]),
+        sample_mode=SampleMode.TRAINING,
+    )
+
+    assert len(dataset) == 1
+    assert dataset[0].label is None
+    assert len(dataset[0].polygons) == 0

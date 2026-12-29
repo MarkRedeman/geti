@@ -20,7 +20,7 @@ class ModelManifestDeprecationStatus(StrEnum):
 
 
 class BenchmarkMetrics(BaseModel):
-    """Benchmark metrics for different model tasks."""
+    """Benchmark metrics for classification, detection/segmentation, and anomaly detection tasks."""
 
     model_config = ConfigDict(extra="forbid")
 
@@ -55,6 +55,48 @@ class BenchmarkMetrics(BaseModel):
         ge=0,
         le=100,
     )
+
+    # Anomaly detection metrics
+    image_auroc: float | None = Field(
+        default=None,
+        title="Image AUROC",
+        description="Image-level Area Under the ROC Curve (percentage)",
+        ge=0,
+        le=100,
+    )
+    pixel_auroc: float | None = Field(
+        default=None,
+        title="Pixel AUROC",
+        description="Pixel-level Area Under the ROC Curve (percentage, null if N/A)",
+        ge=0,
+        le=100,
+    )
+    image_f1: float | None = Field(
+        default=None,
+        title="Image F1",
+        description="Image-level F1 score (percentage, null if N/A)",
+        ge=0,
+        le=100,
+    )
+    pixel_f1: float | None = Field(
+        default=None,
+        title="Pixel F1",
+        description="Pixel-level F1 score (percentage, null if N/A)",
+        ge=0,
+        le=100,
+    )
+
+    def has_anomaly_metrics(self) -> bool:
+        """Whether any anomaly detection benchmark metric is set."""
+        return any(metric is not None for metric in (self.image_auroc, self.pixel_auroc, self.image_f1, self.pixel_f1))
+
+    def has_imagenet_metrics(self) -> bool:
+        """Whether any ImageNet benchmark metric is set."""
+        return any(metric is not None for metric in (self.imagenet_top1_accuracy, self.imagenet_top5_accuracy))
+
+    def has_coco_metrics(self) -> bool:
+        """Whether any COCO benchmark metric is set."""
+        return any(metric is not None for metric in (self.coco_map_50_95, self.coco_map_50))
 
 
 class ModelStats(BaseModel):
@@ -199,29 +241,52 @@ class ModelManifest(BaseModel):
 
     @model_validator(mode="after")
     def validate_metrics(self) -> "ModelManifest":
-        if self.task in {TaskType.CLASSIFICATION}:
-            if (
-                isinstance(self.pretrained_weights, DirectLinkPretrainedWeights)
-                and self.stats.benchmark_metrics.imagenet_top1_accuracy is None
-            ):
-                raise ValueError("For classification 'imagenet_top1_accuracy' benchmark metric is required")
-            if (
-                self.stats.benchmark_metrics.coco_map_50 is not None
-                or self.stats.benchmark_metrics.coco_map_50_95 is not None
-            ):
-                raise ValueError(
-                    "For classification, only ImageNet Accuracy benchmark metrics can be set. However, one of the COCO "
-                    "mAP benchmark metrics was not 'None'."
-                )
-        if self.task in {TaskType.DETECTION, TaskType.INSTANCE_SEGMENTATION}:
-            if self.stats.benchmark_metrics.coco_map_50_95 is None:
-                raise ValueError("For detection or instance segmentation 'coco_map_50_95' benchmark metric is required")
-            if (
-                self.stats.benchmark_metrics.imagenet_top1_accuracy is not None
-                or self.stats.benchmark_metrics.imagenet_top5_accuracy is not None
-            ):
-                raise ValueError(
-                    "For detection or instance segmentation, only COCO mAP benchmark metrics can be set. However, one "
-                    "of the ImageNet Accuracy benchmark metrics was not 'None'."
-                )
+        if self.task is TaskType.CLASSIFICATION:
+            self._validate_classification_metrics()
+        elif self.task in {TaskType.DETECTION, TaskType.INSTANCE_SEGMENTATION}:
+            self._validate_detection_metrics()
+        elif self.task is TaskType.ANOMALY_DETECTION:
+            self._validate_anomaly_detection_metrics()
         return self
+
+    def _validate_classification_metrics(self) -> None:
+        metrics = self.stats.benchmark_metrics
+        if isinstance(self.pretrained_weights, DirectLinkPretrainedWeights) and metrics.imagenet_top1_accuracy is None:
+            raise ValueError("For classification 'imagenet_top1_accuracy' benchmark metric is required")
+        if metrics.has_coco_metrics():
+            raise ValueError(
+                "For classification, only ImageNet Accuracy benchmark metrics can be set. However, one of the COCO "
+                "mAP benchmark metrics was not 'None'."
+            )
+        if metrics.has_anomaly_metrics():
+            raise ValueError(
+                "For classification, anomaly detection benchmark metrics cannot be set. However, one of the "
+                "anomaly benchmark metrics was not 'None'."
+            )
+
+    def _validate_detection_metrics(self) -> None:
+        metrics = self.stats.benchmark_metrics
+        if metrics.coco_map_50_95 is None:
+            raise ValueError("For detection or instance segmentation 'coco_map_50_95' benchmark metric is required")
+        if metrics.has_imagenet_metrics():
+            raise ValueError(
+                "For detection or instance segmentation, only COCO mAP benchmark metrics can be set. However, one "
+                "of the ImageNet Accuracy benchmark metrics was not 'None'."
+            )
+        if metrics.has_anomaly_metrics():
+            raise ValueError(
+                "For detection or instance segmentation, anomaly detection benchmark metrics cannot be set. "
+                "However, one of the anomaly benchmark metrics was not 'None'."
+            )
+
+    def _validate_anomaly_detection_metrics(self) -> None:
+        metrics = self.stats.benchmark_metrics
+        if isinstance(self.pretrained_weights, DirectLinkPretrainedWeights) and metrics.image_auroc is None:
+            raise ValueError(
+                "For anomaly detection with direct-link pretrained weights 'image_auroc' benchmark metric is required"
+            )
+        if metrics.has_imagenet_metrics() or metrics.has_coco_metrics():
+            raise ValueError(
+                "For anomaly detection, only anomaly benchmark metrics can be set. However, one of the ImageNet "
+                "Accuracy or COCO mAP benchmark metrics was not 'None'."
+            )

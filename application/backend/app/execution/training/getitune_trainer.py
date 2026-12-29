@@ -983,6 +983,13 @@ class GetiTuneTrainer(Execution[TrainingJobParams]):
                 annotation_field = "bboxes"
             case TaskType.INSTANCE_SEGMENTATION:
                 annotation_field = "polygons"
+            case TaskType.ANOMALY_DETECTION:
+                if "polygons" not in dm_dataset.df.columns:
+                    logger.warning(
+                        "Dataset has no 'polygons' field; skipping annotation object filtering for anomaly detection"
+                    )
+                    return dm_dataset
+                annotation_field = "polygons"
             case TaskType.MULTI_CLASS_CLS | TaskType.MULTI_LABEL_CLS:
                 # For classification tasks, count the label field.
                 # For multiclass, label is a single scalar; for multilabel it's a list.

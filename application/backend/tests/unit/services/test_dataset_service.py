@@ -84,6 +84,24 @@ class TestDatasetServiceUnit:
             created_at=datetime.now(tz=UTC),
         )
 
+    @pytest.fixture
+    def fxt_anomaly_labels(self):
+        project_id = uuid4()
+        return [
+            Label(id=uuid4(), project_id=project_id, name="Normal", color="#00FF00", hotkey="n"),
+            Label(id=uuid4(), project_id=project_id, name="Anomaly", color="#FF0000", hotkey="a"),
+        ]
+
+    @pytest.fixture
+    def fxt_anomaly_project(self, fxt_anomaly_labels):
+        return Project(
+            id=uuid4(),
+            name="Test Anomaly Detection Project",
+            task=Task(task_type=TaskType.ANOMALY_DETECTION, labels=fxt_anomaly_labels),
+            active_pipeline=False,
+            created_at=datetime.now(tz=UTC),
+        )
+
     def test_validate_annotations_labels(self) -> None:
         label_id = uuid4()
         labels = [Label(id=label_id, project_id=uuid4(), name="cat", color="#00FF00", hotkey="c")]
@@ -377,6 +395,126 @@ class TestDatasetServiceUnit:
         # Should raise an exception since segmentation task does not allow multiple labels on the same shape
         with pytest.raises(AnnotationValidationError):
             DatasetService._validate_annotation_shapes(annotations=annotations, task=fxt_segmentation_project.task)
+
+    def test_validate_annotations_anomaly_valid_full_image_and_polygons(
+        self, fxt_anomaly_project, fxt_anomaly_labels
+    ) -> None:
+        normal_ref = LabelReference(id=fxt_anomaly_labels[0].id)
+        anomaly_ref = LabelReference(id=fxt_anomaly_labels[1].id)
+        annotations = [
+            DatasetItemAnnotation(labels=[normal_ref], shape=FullImage()),
+            DatasetItemAnnotation(
+                labels=[anomaly_ref],
+                shape=Polygon(points=[Point(x=0, y=0), Point(x=10, y=0), Point(x=10, y=10)]),
+            ),
+            DatasetItemAnnotation(
+                labels=[anomaly_ref],
+                shape=Polygon(points=[Point(x=20, y=20), Point(x=30, y=20), Point(x=30, y=30)]),
+            ),
+        ]
+
+        DatasetService.validate_annotations(
+            annotations=annotations,
+            task=fxt_anomaly_project.task,
+            labels=fxt_anomaly_labels,
+            media_width=100,
+            media_height=100,
+        )
+
+    def test_validate_annotations_anomaly_empty_allowed(self, fxt_anomaly_project, fxt_anomaly_labels) -> None:
+        DatasetService.validate_annotations(
+            annotations=[],
+            task=fxt_anomaly_project.task,
+            labels=fxt_anomaly_labels,
+            media_width=100,
+            media_height=100,
+        )
+
+    def test_validate_annotations_anomaly_rejects_rectangle(self, fxt_anomaly_project, fxt_anomaly_labels) -> None:
+        annotations = [
+            DatasetItemAnnotation(
+                labels=[LabelReference(id=fxt_anomaly_labels[1].id)],
+                shape=Rectangle(x=0, y=0, width=10, height=10),
+            )
+        ]
+
+        with pytest.raises(AnnotationValidationError, match="only full_image and polygon"):
+            DatasetService.validate_annotations(
+                annotations=annotations,
+                task=fxt_anomaly_project.task,
+                labels=fxt_anomaly_labels,
+                media_width=100,
+                media_height=100,
+            )
+
+    def test_validate_annotations_anomaly_rejects_multiple_full_images(
+        self, fxt_anomaly_project, fxt_anomaly_labels
+    ) -> None:
+        normal_ref = LabelReference(id=fxt_anomaly_labels[0].id)
+        annotations = [
+            DatasetItemAnnotation(labels=[normal_ref], shape=FullImage()),
+            DatasetItemAnnotation(labels=[normal_ref], shape=FullImage()),
+        ]
+
+        with pytest.raises(AnnotationValidationError, match="more than one full_image annotation"):
+            DatasetService.validate_annotations(
+                annotations=annotations,
+                task=fxt_anomaly_project.task,
+                labels=fxt_anomaly_labels,
+                media_width=100,
+                media_height=100,
+            )
+
+    def test_validate_annotations_anomaly_rejects_normal_polygon(self, fxt_anomaly_project, fxt_anomaly_labels) -> None:
+        annotations = [
+            DatasetItemAnnotation(
+                labels=[LabelReference(id=fxt_anomaly_labels[0].id)],
+                shape=Polygon(points=[Point(x=0, y=0), Point(x=10, y=0), Point(x=10, y=10)]),
+            )
+        ]
+
+        with pytest.raises(AnnotationValidationError, match="polygon annotations must use the anomaly label"):
+            DatasetService.validate_annotations(
+                annotations=annotations,
+                task=fxt_anomaly_project.task,
+                labels=fxt_anomaly_labels,
+                media_width=100,
+                media_height=100,
+            )
+
+    def test_validate_annotations_anomaly_requires_single_label_per_annotation(
+        self, fxt_anomaly_project, fxt_anomaly_labels
+    ) -> None:
+        annotations = [
+            DatasetItemAnnotation(
+                labels=[
+                    LabelReference(id=fxt_anomaly_labels[0].id),
+                    LabelReference(id=fxt_anomaly_labels[1].id),
+                ],
+                shape=FullImage(),
+            )
+        ]
+
+        with pytest.raises(AnnotationValidationError, match="exactly one label per annotation"):
+            DatasetService.validate_annotations(
+                annotations=annotations,
+                task=fxt_anomaly_project.task,
+                labels=fxt_anomaly_labels,
+                media_width=100,
+                media_height=100,
+            )
+
+    def test_validate_annotations_anomaly_rejects_unknown_label(self, fxt_anomaly_project, fxt_anomaly_labels) -> None:
+        annotations = [DatasetItemAnnotation(labels=[LabelReference(id=uuid4())], shape=FullImage())]
+
+        with pytest.raises(AnnotationValidationError, match="is not found in the project"):
+            DatasetService.validate_annotations(
+                annotations=annotations,
+                task=fxt_anomaly_project.task,
+                labels=fxt_anomaly_labels,
+                media_width=100,
+                media_height=100,
+            )
 
     def test_set_dataset_item_annotations(self, fxt_dataset_service, fxt_detection_project) -> None:
         dataset_service = fxt_dataset_service

@@ -21,6 +21,7 @@ class TestExportDatasetJobParams:
             (TaskType.INSTANCE_SEGMENTATION, DatasetFormat.GETI),
             (TaskType.INSTANCE_SEGMENTATION, DatasetFormat.COCO),
             (TaskType.INSTANCE_SEGMENTATION, DatasetFormat.YOLO),
+            (TaskType.ANOMALY_DETECTION, DatasetFormat.GETI),
         ],
     )
     def test_validate_format_valid(self, task_type: TaskType, export_format: DatasetFormat):
@@ -58,6 +59,9 @@ class TestExportDatasetJobParams:
             (TaskType.CLASSIFICATION, DatasetFormat.COCO),
             (TaskType.DETECTION, DatasetFormat.VOC),
             (TaskType.INSTANCE_SEGMENTATION, DatasetFormat.VOC),
+            (TaskType.ANOMALY_DETECTION, DatasetFormat.COCO),
+            (TaskType.ANOMALY_DETECTION, DatasetFormat.VOC),
+            (TaskType.ANOMALY_DETECTION, DatasetFormat.YOLO),
         ],
     )
     def test_validate_format_invalid(self, task_type: TaskType, export_format: DatasetFormat):

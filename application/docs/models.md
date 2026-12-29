@@ -147,6 +147,8 @@ BASE_DATA_DIR/
 │  │  ├─ rtdetr_101.yaml
 │  ├─ instance_segmentation/
 │  │  ├─ mask_rcnn_r50_v1.yaml
+│  ├─ anomaly_detection/
+│  │  ├─ anomalib_padim.yaml
 ```
 
 ## Training and evaluation
@@ -263,17 +265,22 @@ Most of the metrics commonly used in research and industry are included.
 | Multilabel Classification | Subset Accuracy, Hamming Loss, Precision, Recall, F1, mAP |
 | Object Detection          | mAP@0.5-0.95 (and single mAP at the various thresholds)   |
 | Instance Segmentation     | mAP@0.5-0.95 (and single mAP at the various thresholds)   |
+| Anomaly Detection         | Image AUROC/F1, Pixel AUROC/F1                            |
 
 ### Anomaly detection models (Anomalib)
 
-Geti integrates Anomalib anomaly detection models (PaDiM, PatchCore and EfficientAd) as binary image-level
-classification, using a multiclass classification project with two exclusive labels, for example `Normal` and
-`Anomaly`. Anomaly detection is one-class/unsupervised: PaDiM and PatchCore are fitted on normal images only, and
-EfficientAd trains on normal images; anomalous images in the training subset are ignored. Validation and test subsets
-should contain both normal and anomalous images. Predictions are derived from the model's calibrated anomaly score
-mapped to the two classes, and evaluation uses the standard multiclass classification metrics. Anomalib models do not
-support XAI or tiling, do not expose pixel-level anomaly maps or masks in Geti, and use timm-pretrained backbones
+Geti supports anomaly detection as a native task (`anomaly_detection`) with three Anomalib models: PaDiM, PatchCore
+and EfficientAd. Projects train on normal images; validation and test subsets should contain both normal and
+anomalous images. PaDiM and PatchCore are one-class models fitted on normal images only, and EfficientAd trains on
+normal images, so anomalous images in the training subset are not used. Inference returns an image-level anomaly
+score and label, plus a pixel-level anomaly map and mask for defect localization. Evaluation reports image-level and
+pixel-level metrics (AUROC and F1). Anomalib models do not support XAI or tiling, and use timm-pretrained backbones
 loaded by the training library rather than application-managed pretrained checkpoint downloads.
+
+The same Anomalib implementations are also available as a binary image-level classification bridge
+(`image-classification-anomalib-*`) for multiclass classification projects with two exclusive labels, for example
+`Normal` and `Anomaly`. That path exposes only image-level classification results, derived from the calibrated anomaly
+score, and is evaluated with standard multiclass classification metrics.
 
 ## Model deletion
 

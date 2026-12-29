@@ -10,7 +10,7 @@ from app.db.schema import LabelDB
 from app.models import Label
 from app.models.label import LabelReference, LabelUpdateInfo
 from app.models.project import Project
-from app.models.task import Task, TaskType
+from app.models.task import Task, TaskType, validate_anomaly_label_names
 from app.repositories import DatasetItemRepository, LabelRepository
 from app.repositories.base import PrimaryKeyIntegrityError, UniqueConstraintIntegrityError
 from app.utils.color import random_color
@@ -62,7 +62,7 @@ class LabelService(BaseSessionManagedService):
         db_ids = label_repo.list_ids()
         return [UUID(db_id) for db_id in db_ids]
 
-    def update_labels(
+    def update_labels(  # noqa: C901
         self,
         project: Project,
         labels_to_add: list[Label],
@@ -101,20 +101,22 @@ class LabelService(BaseSessionManagedService):
         existing_labels = {label.id: label for label in self.list_all(project_id=project.id)}
         existing_ids = list(existing_labels)
         new_number_of_labels = len(existing_ids) - len(labels_to_remove) + len(labels_to_add)
-        if (
-            project.task.task_type is TaskType.CLASSIFICATION
-            and project.task.exclusive_labels
-            and new_number_of_labels < 2
-        ):
-            raise ValueError(
-                f"Multi-class classification requires at least two labels, but after this label update the total "
-                f"number of labels is {new_number_of_labels}."
-            )
-        if new_number_of_labels < 1:
-            raise ValueError(
-                f"A project requires at least one label, but after this label update the total number of labels is "
-                f"{new_number_of_labels}."
-            )
+        is_anomaly_detection = project.task.task_type is TaskType.ANOMALY_DETECTION
+        if not is_anomaly_detection:
+            if (
+                project.task.task_type is TaskType.CLASSIFICATION
+                and project.task.exclusive_labels
+                and new_number_of_labels < 2
+            ):
+                raise ValueError(
+                    f"Multi-class classification requires at least two labels, but after this label update the total "
+                    f"number of labels is {new_number_of_labels}."
+                )
+            if new_number_of_labels < 1:
+                raise ValueError(
+                    f"A project requires at least one label, but after this label update the total number of labels "
+                    f"is {new_number_of_labels}."
+                )
 
         # Validate labels to remove or edit exist in project
         if missing_ids_to_remove := [label.id for label in labels_to_remove if label.id not in existing_ids]:
@@ -129,6 +131,21 @@ class LabelService(BaseSessionManagedService):
                 resource_id=str(missing_ids_to_edit[0]),
                 message="One or more labels to edit do not exist in the project",
             )
+
+        if is_anomaly_detection:
+            if labels_to_add or labels_to_remove:
+                raise ValueError(
+                    "Anomaly detection projects require exactly two labels (normal and anomaly); "
+                    "labels cannot be added or removed."
+                )
+            edits_by_id = {label_to_edit.id: label_to_edit for label_to_edit in labels_to_edit}
+            resulting_names = [
+                edits_by_id[label_id].new_name
+                if label_id in edits_by_id and edits_by_id[label_id].new_name is not None
+                else label.name
+                for label_id, label in existing_labels.items()
+            ]
+            validate_anomaly_label_names(resulting_names)
 
         for label_to_edit in labels_to_edit:
             self._update_label(

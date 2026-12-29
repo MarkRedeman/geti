@@ -3,6 +3,7 @@
 import json
 import shutil
 from pathlib import Path
+from uuid import uuid4
 
 import numpy as np
 import polars as pl
@@ -14,6 +15,7 @@ from getidata.fields import ImageInfo, Subset, image_info_field, image_path_fiel
 from PIL import Image
 
 from app.datumaro_converter import SampleMode, import_dataset
+from app.datumaro_converter.domain.samples.training import AnomalyDetectionTrainingSample
 
 _SAMPLE_MODES = [SampleMode.TRAINING, SampleMode.IMPORT_EXPORT]
 
@@ -112,6 +114,33 @@ class _UnknownSample(Sample):
     image_info: ImageInfo = image_info_field()
     subset: Subset = subset_field()
     label: int | None = label_field(dtype=pl.UInt8(), is_list=False)
+
+
+def test_import_dataset_upgrades_legacy_anomaly_schema(tmp_path: Path) -> None:
+    dataset = Dataset(
+        AnomalyDetectionTrainingSample,
+        categories={"label": LabelCategories(labels=("Normal", "Anomaly"))},
+    )
+    polygon = np.empty(1, dtype=object)
+    polygon[:] = [np.asarray([[0, 0], [10, 0], [10, 10]], dtype=np.float32)]
+    dataset.append(
+        AnomalyDetectionTrainingSample(
+            id=str(uuid4()),
+            image=LazyImage(_media_paths(tmp_path, 1)[0]),
+            image_info=ImageInfo(width=200, height=100),
+            subset=Subset.VALIDATION,
+            label=1,
+            polygons=polygon,
+        )
+    )
+    legacy_dataset = dataset.convert_to_schema(_legacy_sample_type(AnomalyDetectionTrainingSample))
+    assert _has_label_dtype(legacy_dataset, pl.UInt8())
+    export_dataset(legacy_dataset, tmp_path / "exported")
+    imported = import_dataset(tmp_path / "exported")
+    assert imported.dtype is AnomalyDetectionTrainingSample
+    assert _has_label_dtype(imported, pl.UInt16())
+    assert imported[0].label == 1
+    assert len(imported[0].polygons) == 1
 
 
 def test_import_dataset_keeps_unknown_schema_unchanged(tmp_path: Path) -> None:

@@ -6,12 +6,13 @@ from unittest import mock
 
 import numpy as np
 import pytest
-from model_api.models import ClassificationResult, DetectionResult, InstanceSegmentationResult
+from model_api.models import AnomalyResult, ClassificationResult, DetectionResult, InstanceSegmentationResult
 from model_api.models.result import Label
 from model_api.visualizer import BoundingBox, Flatten, Polygon
 from model_api.visualizer import Label as VisualizerLabel
 
 from app.utils.visualization import (
+    AnomalyVisualizerCreator,
     ClassificationVisualizerCreator,
     DetectionVisualizerCreator,
     InstanceSegmentationVisualizerCreator,
@@ -92,6 +93,44 @@ class TestClassificationVisualizerCreator(unittest.TestCase):
         result = creator.create_visualization(original_image, predictions)
         self.assertIsInstance(result, np.ndarray)
         self.assertFalse(np.array_equal(result, original_image))
+
+
+class TestAnomalyVisualizerCreator(unittest.TestCase):
+    def test_creates_visualization(self):
+        creator = AnomalyVisualizerCreator()
+        original_image = np.zeros((100, 100, 3), dtype=np.uint8)
+        anomaly_map = np.zeros((100, 100, 3), dtype=np.uint8)
+        pred_mask = np.zeros((100, 100), dtype=np.uint8)
+        pred_mask[20:40, 30:60] = 1
+        predictions = AnomalyResult(
+            anomaly_map=anomaly_map,
+            pred_label="Anomaly",
+            pred_mask=pred_mask,
+            pred_score=0.9,
+        )
+        result = creator.create_visualization(original_image, predictions)
+        self.assertIsInstance(result, np.ndarray)
+        self.assertFalse(np.array_equal(result, original_image))
+
+    def test_forwards_parameters_to_anomaly_scene(self):
+        creator = AnomalyVisualizerCreator()
+        original_image = np.zeros((100, 100, 3), dtype=np.uint8)
+        predictions = AnomalyResult(pred_label="Anomaly", pred_score=0.9)
+        label_colors = {"Anomaly": "#FF0000"}
+        with mock.patch("model_api.visualizer.scene.AnomalyScene") as mock_scene:
+            mock_scene.return_value.render.return_value = np.zeros((100, 100, 3), dtype=np.uint8)
+            creator.create_visualization(original_image, predictions, label_colors)
+        self.assertEqual(mock_scene.call_args.kwargs["result"], predictions)
+        self.assertEqual(mock_scene.call_args.kwargs["label_colors"], label_colors)
+
+    def test_dispatcher_registers_anomaly_result(self):
+        dispatcher = VisualizationDispatcher()
+        original_image = np.zeros((100, 100, 3), dtype=np.uint8)
+        predictions = AnomalyResult(pred_label="Anomaly", pred_score=0.9)
+        creator = mock.Mock()
+        with mock.patch.dict(dispatcher._creator_map, {AnomalyResult: creator}):
+            dispatcher.create_visualization(original_image, predictions, {"Anomaly": "#FF0000"})
+        creator.create_visualization.assert_called_once_with(original_image, predictions, {"Anomaly": "#FF0000"})
 
 
 class TestVisualizationHelpers(unittest.TestCase):

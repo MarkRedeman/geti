@@ -5,6 +5,7 @@ import numpy as np
 from getidata.categories import LabelCategories
 
 from app.datumaro_converter import (
+    AnomalyDetectionImportExportSample,
     DetectionImportExportSample,
     InstanceSegmentationImportExportSample,
     MulticlassClassificationImportExportSample,
@@ -12,6 +13,7 @@ from app.datumaro_converter import (
 )
 from app.datumaro_converter.domain import LabelIndex
 from app.models import DatasetItemAnnotation, FullImage, Label, LabelReference, Point, Polygon, Rectangle
+from app.models.task import ANOMALY_ANOMALY_LABEL_INDEX
 from app.utils.typing import NDArrayFloat32, NDArrayInt
 
 SampleType = (
@@ -19,6 +21,7 @@ SampleType = (
     | DetectionImportExportSample
     | InstanceSegmentationImportExportSample
     | MultilabelClassificationImportExportSample
+    | AnomalyDetectionImportExportSample
 )
 
 
@@ -109,6 +112,8 @@ class DatumaroSampleToGetiAnnotationConverter:
                 return self.__convert_detection_sample(labels, bboxes, confidences)
             case InstanceSegmentationImportExportSample(label=labels, polygons=polygons, confidence=confidences):
                 return self.__convert_segmentation_sample(labels, polygons, confidences)
+            case AnomalyDetectionImportExportSample(label=label, polygons=polygons):
+                return self.__convert_anomaly_sample(label, polygons)
             case _:
                 raise ValueError(f"Unsupported sample type: {type(sample)}")
 
@@ -177,15 +182,37 @@ class DatumaroSampleToGetiAnnotationConverter:
                     )
         return annotations
 
+    def __convert_anomaly_sample(
+        self, label: int | None, polygons: NDArrayFloat32 | None
+    ) -> list[DatasetItemAnnotation] | None:
+        if label is None:
+            return None
+        label_refs = self.__convert_labels_to_refs(label)
+        if not label_refs or label_refs[0] is None:
+            return None
+        label_ref = label_refs[0]
+        annotations = [DatasetItemAnnotation(shape=FullImage(), labels=[label_ref])]
+        if int(label) == ANOMALY_ANOMALY_LABEL_INDEX and polygons is not None:
+            for polygon in polygons:
+                if len(polygon) == 0:
+                    continue
+                annotations.append(
+                    DatasetItemAnnotation(
+                        shape=Polygon(points=[Point(x=x, y=y) for (x, y) in polygon]),
+                        labels=[label_ref],
+                    )
+                )
+        return annotations
+
     def __convert_labels_to_refs(self, label_idx: int | NDArrayInt | None) -> list[LabelReference | None]:
         if label_idx is None:
             return []
-        if isinstance(label_idx, int):
-            return [self.__get_label_ref_by_dm_index(label_idx)]
+        if isinstance(label_idx, int | np.integer):
+            return [self.__get_label_ref_by_dm_index(int(label_idx))]
         if isinstance(label_idx, np.ndarray):
             if label_idx.ndim != 1:
                 raise ValueError(f"Expected 1D array for label indices, got {label_idx.ndim}D")
-            return [self.__get_label_ref_by_dm_index(idx) for idx in label_idx]
+            return [self.__get_label_ref_by_dm_index(int(idx)) for idx in label_idx]
         raise ValueError(f"Unsupported label index type: {type(label_idx)}")
 
     def __get_label_ref_by_dm_index(self, dm_label_idx: int) -> LabelReference | None:

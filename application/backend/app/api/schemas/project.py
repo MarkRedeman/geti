@@ -8,12 +8,15 @@ from pydantic import BaseModel, Field, model_validator
 
 from app.core.models import HasID, RequiresID
 from app.models import TaskType
+from app.models.task import validate_anomaly_label_names
 
 from .label import LabelCreate, LabelView
 
 
 class TaskBase(BaseModel):
-    task_type: TaskType = Field(description="Task type (classification, detection or instance_segmentation).")
+    task_type: TaskType = Field(
+        description="Task type (classification, detection, instance_segmentation or anomaly_detection)."
+    )
     exclusive_labels: bool = Field(
         default=False,
         description="Whether labels are exclusive (multi class classification) or not (multi label classification).",
@@ -29,6 +32,8 @@ class TaskCreate(TaskBase):
 
     @model_validator(mode="after")
     def validate_labels(self) -> "TaskCreate":
+        if self.task_type is TaskType.ANOMALY_DETECTION:
+            validate_anomaly_label_names([label.name for label in self.labels])
         if self.task_type is TaskType.CLASSIFICATION and self.exclusive_labels and len(self.labels) < 2:
             raise ValueError("Multi-class classification requires at least two labels.")
         if len(self.labels) == 0:

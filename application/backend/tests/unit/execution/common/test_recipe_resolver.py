@@ -18,6 +18,12 @@ ANOMALIB_RECIPES = {
     "image-classification-anomalib-efficient-ad": "anomalib_efficient_ad.yaml",
 }
 
+ANOMALY_DETECTION_RECIPES = {
+    "anomaly-detection-anomalib-padim": "anomalib_padim.yaml",
+    "anomaly-detection-anomalib-patchcore": "anomalib_patchcore.yaml",
+    "anomaly-detection-anomalib-efficient-ad": "anomalib_efficient_ad.yaml",
+}
+
 HF_CLASSIFICATION_RECIPES = {
     "image-classification-dinov3-vits": "dinov3_vits.yaml",
     "image-classification-dinov3-vitb16": "dinov3_vitb16.yaml",
@@ -111,6 +117,34 @@ def test_anomalib_classification_recipe_exists_and_is_tagged(manifest_id: str, r
     path = RecipeResolver(GETITUNE_RECIPE_ROOT).resolve(manifest_id, "MULTI_CLASS_CLS")
 
     assert path == GETITUNE_RECIPE_ROOT / "classification" / "multi_class_cls" / recipe_name
+    assert yaml.safe_load(path.read_text())["backend"] == "anomalib"
+
+
+@pytest.mark.parametrize("manifest_id, recipe_name", ANOMALY_DETECTION_RECIPES.items())
+def test_anomaly_detection_mapping_registered(manifest_id: str, recipe_name: str) -> None:
+    entry = RecipeResolver.TEMPLATE_ID_MAPPING[manifest_id]
+
+    assert entry["recipe_path"] == f"anomaly_detection/{recipe_name}"
+    assert entry["status"] == ModelStatus.ACTIVE
+    assert entry["default"] is False
+
+
+@pytest.mark.parametrize("manifest_id, recipe_name", ANOMALY_DETECTION_RECIPES.items())
+def test_anomaly_detection_resolves_recipe(tmp_path: Path, manifest_id: str, recipe_name: str) -> None:
+    recipe_dir = tmp_path / "anomaly_detection"
+    recipe_dir.mkdir(parents=True)
+    (recipe_dir / recipe_name).touch()
+
+    path = RecipeResolver(tmp_path).resolve(manifest_id, "ANOMALY_DETECTION")
+
+    assert path == recipe_dir / recipe_name
+
+
+@pytest.mark.parametrize("manifest_id, recipe_name", ANOMALY_DETECTION_RECIPES.items())
+def test_anomaly_detection_recipe_exists_and_is_tagged(manifest_id: str, recipe_name: str) -> None:
+    path = RecipeResolver(GETITUNE_RECIPE_ROOT).resolve(manifest_id, "ANOMALY_DETECTION")
+
+    assert path == GETITUNE_RECIPE_ROOT / "anomaly_detection" / recipe_name
     assert yaml.safe_load(path.read_text())["backend"] == "anomalib"
 
 

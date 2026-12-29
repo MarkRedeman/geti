@@ -15,6 +15,7 @@ from loguru import logger
 from sqlalchemy.orm import Session
 
 from app.datumaro_converter import (
+    AnomalyDetectionImportExportSample,
     DetectionImportExportSample,
     InstanceSegmentationImportExportSample,
     MulticlassClassificationImportExportSample,
@@ -71,6 +72,7 @@ class BaseDatasetImport(Execution[JobParamsT], ABC):
         ],
         MultilabelClassificationImportExportSample: [],
         MulticlassClassificationImportExportSample: [],
+        AnomalyDetectionImportExportSample: [],
     }
 
     def __init__(
@@ -251,5 +253,7 @@ class BaseDatasetImport(Execution[JobParamsT], ABC):
                 return DetectionImportExportSample
             case TaskType.INSTANCE_SEGMENTATION:
                 return InstanceSegmentationImportExportSample
+            case TaskType.ANOMALY_DETECTION:
+                return AnomalyDetectionImportExportSample
             case _:
                 raise ValueError(f"Unknown task type: {task}")

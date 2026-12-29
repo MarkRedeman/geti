@@ -62,6 +62,7 @@ class TestModelArchitecturesEndpoint:
             ("detection", 40),
             ("instance_segmentation", 25),
             ("classification", 25),
+            ("anomaly_detection", 3),
         ],
     )
     def test_get_model_architectures_various_tasks(self, fxt_client: TestClient, task_filter, total_models):
@@ -80,6 +81,24 @@ class TestModelArchitecturesEndpoint:
         """Test filtering by a task that doesn't exist returns 422."""
         response = fxt_client.get("/api/model_architectures?task=nonexistent")
         assert response.status_code == status.HTTP_422_UNPROCESSABLE_CONTENT
+
+    def test_get_anomaly_detection_model_architectures(self, fxt_client: TestClient):
+        """The anomaly detection task exposes the native Anomalib models and recommendations."""
+        response = fxt_client.get("/api/model_architectures?task=anomaly_detection")
+        assert response.status_code == status.HTTP_200_OK
+
+        data = response.json()
+        model_ids = {model["id"] for model in data["model_architectures"]}
+        assert model_ids == {
+            "anomaly-detection-anomalib-padim",
+            "anomaly-detection-anomalib-patchcore",
+            "anomaly-detection-anomalib-efficient-ad",
+        }
+        assert data["top_picks"] == {
+            "balance": "anomaly-detection-anomalib-padim",
+            "speed": "anomaly-detection-anomalib-efficient-ad",
+            "accuracy": "anomaly-detection-anomalib-patchcore",
+        }
 
     def test_get_timm_families(self, fxt_client: TestClient):
         """Families list is non-empty, sorted, and de-duplicated."""

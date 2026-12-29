@@ -28,4 +28,9 @@ RECOMMENDED_MODEL_ARCHITECTURES = {
         ModelArchitectureCategory.ACCURACY: "instance-segmentation-rfdetr-xl",
         ModelArchitectureCategory.SPEED: "instance-segmentation-rfdetr-s",
     },
+    TaskType.ANOMALY_DETECTION: {
+        ModelArchitectureCategory.BALANCE: "anomaly-detection-anomalib-padim",
+        ModelArchitectureCategory.ACCURACY: "anomaly-detection-anomalib-patchcore",
+        ModelArchitectureCategory.SPEED: "anomaly-detection-anomalib-efficient-ad",
+    },
 }

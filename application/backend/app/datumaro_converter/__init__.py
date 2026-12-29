@@ -2,6 +2,8 @@
 # SPDX-License-Identifier: Apache-2.0
 
 from .domain import (
+    AnomalyDetectionImportExportSample,
+    AnomalyDetectionTrainingSample,
     DetectionImportExportSample,
     DetectionTrainingSample,
     InstanceSegmentationImportExportSample,
@@ -16,6 +18,8 @@ from .facade import convert_dataset
 from .loading import import_dataset
 
 __all__ = [
+    "AnomalyDetectionImportExportSample",
+    "AnomalyDetectionTrainingSample",
     "DetectionImportExportSample",
     "DetectionTrainingSample",
     "InstanceSegmentationImportExportSample",

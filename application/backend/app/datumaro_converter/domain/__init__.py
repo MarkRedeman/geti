@@ -3,6 +3,8 @@
 
 from .label_index import LabelIndex
 from .samples import (
+    AnomalyDetectionImportExportSample,
+    AnomalyDetectionTrainingSample,
     DetectionImportExportSample,
     DetectionTrainingSample,
     InstanceSegmentationImportExportSample,
@@ -15,6 +17,8 @@ from .samples import (
 )
 
 __all__ = [
+    "AnomalyDetectionImportExportSample",
+    "AnomalyDetectionTrainingSample",
     "DetectionImportExportSample",
     "DetectionTrainingSample",
     "InstanceSegmentationImportExportSample",

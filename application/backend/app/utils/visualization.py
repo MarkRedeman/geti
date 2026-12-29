@@ -12,7 +12,13 @@ from PIL import Image
 from app.utils.singleton import Singleton
 
 if TYPE_CHECKING:
-    from model_api.models.result import ClassificationResult, DetectionResult, InstanceSegmentationResult, Result
+    from model_api.models.result import (
+        AnomalyResult,
+        ClassificationResult,
+        DetectionResult,
+        InstanceSegmentationResult,
+        Result,
+    )
 
 # Mapping of label name to the colour used to render it, e.g. {"cat": "#00FF00"}.
 # Colours are hex strings (as stored on the project labels) or (R, G, B) tuples.
@@ -78,6 +84,29 @@ class ClassificationVisualizerCreator(VisualizerCreator):
         return np.array(rendered)
 
 
+class AnomalyVisualizerCreator(VisualizerCreator):
+    """Creator for anomaly detection visualizations."""
+
+    def create_visualization(  # pyrefly: ignore[bad-override]
+        self,
+        original_image: np.ndarray,
+        predictions: "AnomalyResult",
+        label_colors: LabelColors | None = None,
+    ) -> np.ndarray:
+        from model_api.visualizer.scene import AnomalyScene
+
+        image_pil = Image.fromarray(original_image)
+        scale = _compute_scale(original_image)
+        anomaly_scene = AnomalyScene(
+            image=image_pil,
+            result=predictions,
+            scale=scale,
+            label_colors=label_colors,
+        )
+        rendered = anomaly_scene.render()
+        return np.array(rendered)
+
+
 class DetectionVisualizerCreator(VisualizerCreator):
     """Creator for detection visualizations."""
 
@@ -132,12 +161,18 @@ class VisualizationDispatcher(metaclass=Singleton):
     """Dispatcher for creating visualizations."""
 
     def __init__(self) -> None:
-        from model_api.models.result import ClassificationResult, DetectionResult, InstanceSegmentationResult
+        from model_api.models.result import (
+            AnomalyResult,
+            ClassificationResult,
+            DetectionResult,
+            InstanceSegmentationResult,
+        )
 
         self._creator_map: dict[type["Result"], VisualizerCreator] = {
             DetectionResult: DetectionVisualizerCreator(),
             ClassificationResult: ClassificationVisualizerCreator(),
             InstanceSegmentationResult: InstanceSegmentationVisualizerCreator(),
+            AnomalyResult: AnomalyVisualizerCreator(),
         }
 
     def create_visualization(

@@ -19,6 +19,7 @@ from sqlalchemy.orm import Session
 
 from app.core.jobs.models import JobParams
 from app.datumaro_converter import (
+    AnomalyDetectionImportExportSample,
     DetectionImportExportSample,
     InstanceSegmentationImportExportSample,
     MulticlassClassificationImportExportSample,
@@ -26,7 +27,17 @@ from app.datumaro_converter import (
 )
 from app.datumaro_converter.domain.samples.import_export import BaseImportExportSample
 from app.execution.dataset_import.base_import import BaseDatasetImport
-from app.models import DatasetItemAnnotation, DatasetItemSubset, FullImage, Label, LabelReference, Task, TaskType
+from app.models import (
+    DatasetItemAnnotation,
+    DatasetItemSubset,
+    FullImage,
+    Label,
+    LabelReference,
+    Point,
+    Polygon,
+    Task,
+    TaskType,
+)
 from app.models.media import ImageFormat, MediaType, VideoFormat
 from app.services import DatasetService, LabelService, MediaService
 from app.services.media_service import ImageMetadata
@@ -149,6 +160,26 @@ class TestBaseDatasetImport:
                 MulticlassClassificationImportExportSample,
                 MultilabelClassificationImportExportSample,
                 Task(task_type=TaskType.CLASSIFICATION),
+            ),
+            (
+                AnomalyDetectionImportExportSample,
+                DetectionImportExportSample,
+                Task(task_type=TaskType.DETECTION),
+            ),
+            (
+                AnomalyDetectionImportExportSample,
+                MulticlassClassificationImportExportSample,
+                Task(task_type=TaskType.CLASSIFICATION, exclusive_labels=True),
+            ),
+            (
+                DetectionImportExportSample,
+                AnomalyDetectionImportExportSample,
+                Task(task_type=TaskType.ANOMALY_DETECTION),
+            ),
+            (
+                MulticlassClassificationImportExportSample,
+                AnomalyDetectionImportExportSample,
+                Task(task_type=TaskType.ANOMALY_DETECTION),
             ),
         ],
     )
@@ -438,6 +469,81 @@ class TestBaseDatasetImport:
             mock_pin_message.assert_called_once_with(
                 "No items were imported from the dataset. This may be due to filtering options that excluded all items."
             )
+
+    def test_create_items_anomaly(
+        self,
+        fxt_dummy_import: DummyDatasetImport,
+        fxt_dataset_service: Mock,
+        fxt_label_service: Mock,
+        fxt_media_service: Mock,
+        tmp_path: Path,
+    ) -> None:
+        project_id = uuid4()
+        task = Task(task_type=TaskType.ANOMALY_DETECTION)
+        label_categories: dict[str, Categories] = {"label": LabelCategories(labels=("Normal", "Anomaly"))}
+        dataset = Dataset(AnomalyDetectionImportExportSample, categories=label_categories)
+        create_mock_image(output_path=tmp_path / "image1.jpg")
+        create_mock_image(output_path=tmp_path / "image2.jpg")
+        polygon = np.empty(1, dtype=object)
+        polygon[:] = [np.asarray([[0.0, 0.0], [10.0, 0.0], [10.0, 10.0]], dtype=np.float32)]
+        dataset.append(
+            AnomalyDetectionImportExportSample(
+                id=None,
+                media=LazyImage(tmp_path / "image1.jpg"),
+                media_info=MediaInfo(10, 10),
+                label=0,
+                polygons=np.array([], dtype=object),
+                user_reviewed=True,
+                subset=Subset.VALIDATION,
+            )
+        )
+        dataset.append(
+            AnomalyDetectionImportExportSample(
+                id=None,
+                media=LazyImage(tmp_path / "image2.jpg"),
+                media_info=MediaInfo(10, 10),
+                label=1,
+                polygons=polygon,
+                user_reviewed=True,
+                subset=Subset.VALIDATION,
+            )
+        )
+        project_labels = [
+            Label(id=uuid4(), name="Normal", color="#00FF00", hotkey=None),
+            Label(id=uuid4(), name="Anomaly", color="#FF0000", hotkey=None),
+        ]
+        fxt_label_service.list_all.return_value = project_labels
+        fxt_media_service.create_image.return_value = Mock(id=uuid4())
+
+        with patch.object(fxt_dummy_import, "pin_message"):
+            fxt_dummy_import._create_items(
+                dataset=dataset,
+                project_id=project_id,
+                task=task,
+                labels_mapping={},
+                include_unannotated=True,
+            )
+
+        assert fxt_dataset_service.create_dataset_item.call_count == 2
+        first_call = fxt_dataset_service.create_dataset_item.call_args_list[0]
+        assert first_call.kwargs["annotations"] == [
+            DatasetItemAnnotation(
+                shape=FullImage(),
+                labels=[LabelReference(id=project_labels[0].id)],
+            )
+        ]
+        assert first_call.kwargs["subset"] == DatasetItemSubset.VALIDATION
+        second_call = fxt_dataset_service.create_dataset_item.call_args_list[1]
+        second_annotations = second_call.kwargs["annotations"]
+        assert len(second_annotations) == 2
+        assert second_annotations[0] == DatasetItemAnnotation(
+            shape=FullImage(),
+            labels=[LabelReference(id=project_labels[1].id)],
+        )
+        assert isinstance(second_annotations[1].shape, Polygon)
+        assert second_annotations[1].shape.points[0] == Point(x=0.0, y=0.0)
+        assert second_annotations[1].labels == [LabelReference(id=project_labels[1].id)]
+        assert second_annotations[1].confidences is None
 
     def test_create_items_progress_updates(
         self,

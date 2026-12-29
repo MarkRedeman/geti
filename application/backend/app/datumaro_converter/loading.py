@@ -13,6 +13,8 @@ from getidata.schema import register_type_module_alias
 from loguru import logger
 
 from .domain import (
+    AnomalyDetectionImportExportSample,
+    AnomalyDetectionTrainingSample,
     DetectionImportExportSample,
     DetectionTrainingSample,
     InstanceSegmentationImportExportSample,
@@ -35,6 +37,8 @@ _WIDENED_LABEL_SAMPLES: tuple[type[Sample], ...] = (
     DetectionImportExportSample,
     InstanceSegmentationTrainingSample,
     InstanceSegmentationImportExportSample,
+    AnomalyDetectionTrainingSample,
+    AnomalyDetectionImportExportSample,
 )
 _LEGACY_LABEL_DTYPE = "UInt8"
 

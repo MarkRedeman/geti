@@ -9,10 +9,16 @@ import shapely
 from loguru import logger
 
 if TYPE_CHECKING:
-    from model_api.models import ClassificationResult, DetectionResult, InstanceSegmentationResult
+    from model_api.models import AnomalyResult, ClassificationResult, DetectionResult, InstanceSegmentationResult
     from model_api.models.result import Result
 
 from app.models import DatasetItemAnnotation, FullImage, Label, LabelReference, Point, Polygon, Rectangle
+from app.models.task import (
+    ANOMALY_ANOMALY_LABEL_INDEX,
+    ANOMALY_ANOMALY_LABEL_NAMES,
+    ANOMALY_NORMAL_LABEL_INDEX,
+    ANOMALY_NORMAL_LABEL_NAMES,
+)
 
 # Fraction of a contour's perimeter used as the Douglas-Peucker approximation
 # tolerance (epsilon) when simplifying instance-segmentation masks into polygons.
@@ -237,6 +243,100 @@ def _convert_segmentation_prediction(
     return result
 
 
+def _is_anomaly_label(label: Label, labels: Sequence[Label]) -> bool:
+    if len(labels) > ANOMALY_ANOMALY_LABEL_INDEX and label.id == labels[ANOMALY_ANOMALY_LABEL_INDEX].id:
+        return True
+    return label.name.strip().lower() in ANOMALY_ANOMALY_LABEL_NAMES
+
+
+def _select_anomaly_label(labels: Sequence[Label], *, is_anomaly: bool) -> Label | None:
+    tokens = ANOMALY_ANOMALY_LABEL_NAMES if is_anomaly else ANOMALY_NORMAL_LABEL_NAMES
+    for label in labels:
+        if label.name.strip().lower() in tokens:
+            return label
+    index = ANOMALY_ANOMALY_LABEL_INDEX if is_anomaly else ANOMALY_NORMAL_LABEL_INDEX
+    if len(labels) > index:
+        return labels[index]
+    return labels[0] if labels else None
+
+
+def _convert_anomaly_prediction(  # noqa: C901, PLR0912
+    labels: Sequence[Label],
+    name_maps: Sequence[_NameMaps],
+    prediction: "AnomalyResult",
+    strict: bool = False,
+) -> list[DatasetItemAnnotation]:
+    predicted_label: Label | None = None
+    label_name = prediction.pred_label
+    if label_name is not None:
+        predicted_label = _find_project_label(
+            name_maps=name_maps,
+            labels=labels,
+            label_name=label_name,
+            strict=strict,
+        )
+        if predicted_label is None:
+            normalized_name = label_name.strip().lower()
+            predicted_label = next(
+                (label for label in labels if label.name.strip().lower() == normalized_name),
+                None,
+            )
+        if predicted_label is None:
+            logger.warning("Prediction label {} cannot be found in the project", label_name)
+
+    pred_score = prediction.pred_score
+    if predicted_label is None:
+        if strict:
+            raise ValueError(f"Prediction label {label_name!r} cannot be resolved")
+        is_anomaly_prediction = pred_score is not None and pred_score >= 0.5
+        predicted_label = _select_anomaly_label(labels, is_anomaly=is_anomaly_prediction)
+        if predicted_label is None:
+            return []
+
+    is_anomaly = _is_anomaly_label(predicted_label, labels)
+    if pred_score is None:
+        logger.warning("The anomaly prediction does not have a score; assuming 1.0 confidence")
+        confidence = 1.0
+    else:
+        confidence = pred_score if is_anomaly else 1.0 - pred_score
+
+    annotations = [
+        DatasetItemAnnotation(
+            shape=FullImage(),
+            labels=[LabelReference(id=predicted_label.id)],
+            confidences=[confidence],
+        )
+    ]
+
+    if is_anomaly and prediction.pred_mask is not None:
+        mask = np.asarray(prediction.pred_mask)
+        if mask.ndim > 2:
+            mask = np.squeeze(mask)
+        if mask.ndim != 2:
+            logger.warning("Ignoring anomaly prediction mask with unsupported shape {}", mask.shape)
+            return annotations
+        binary_mask = ((mask > 0).astype(np.uint8)) * 255
+        contours, hierarchies = cv2.findContours(binary_mask, cv2.RETR_CCOMP, cv2.CHAIN_APPROX_SIMPLE)
+        if hierarchies is None:
+            return annotations
+        for contour, hierarchy in zip(contours, hierarchies[0]):
+            if hierarchy[3] != -1:
+                continue
+            if len(contour) <= 2 or cv2.contourArea(contour) < 1.0:
+                continue
+            for polygon in _contour_polygons(contour):
+                if not polygon.points:
+                    continue
+                annotations.append(
+                    DatasetItemAnnotation(
+                        shape=polygon,
+                        labels=[LabelReference(id=predicted_label.id)],
+                        confidences=[confidence],
+                    )
+                )
+    return annotations
+
+
 def get_confidence_scores(prediction: "Result") -> list[float]:
     """
     Gets model prediction confidence scores depending on the
@@ -244,13 +344,13 @@ def get_confidence_scores(prediction: "Result") -> list[float]:
 
     Args:
         prediction: Prediction result object containing model outputs, which can
-                   be one of: InstanceSegmentationResult, DetectionResult, or
-                   ClassificationResult.
+                   be one of: InstanceSegmentationResult, DetectionResult,
+                   ClassificationResult, or AnomalyResult.
 
     Returns:
         list[float]: List of confidence scores.
     """
-    from model_api.models import ClassificationResult, DetectionResult, InstanceSegmentationResult
+    from model_api.models import AnomalyResult, ClassificationResult, DetectionResult, InstanceSegmentationResult
 
     match prediction:
         case InstanceSegmentationResult() | DetectionResult():
@@ -259,6 +359,8 @@ def get_confidence_scores(prediction: "Result") -> list[float]:
             if prediction.top_labels is None:
                 raise RuntimeError("The prediction is malformed because it does not contain labels")
             return [cast(float, label.confidence) for label in prediction.top_labels]
+        case AnomalyResult():
+            return [prediction.pred_score] if prediction.pred_score is not None else []
     return []
 
 
@@ -301,7 +403,7 @@ def convert_prediction(
         ...     prediction=detection_result
         ... )
     """
-    from model_api.models import ClassificationResult, DetectionResult, InstanceSegmentationResult
+    from model_api.models import AnomalyResult, ClassificationResult, DetectionResult, InstanceSegmentationResult
 
     name_maps = [_build_name_maps({label.name: label for label in labels})]
     if trained_labels is not None:
@@ -319,6 +421,8 @@ def convert_prediction(
             return _convert_classification_prediction(
                 labels=labels, name_maps=name_maps, prediction=prediction, strict=strict
             )
+        case AnomalyResult():
+            return _convert_anomaly_prediction(labels=labels, name_maps=name_maps, prediction=prediction, strict=strict)
     if strict:
         raise ValueError(f"Unsupported prediction type: {type(prediction).__name__}")
     return []

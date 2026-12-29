@@ -2,6 +2,7 @@
 # SPDX-License-Identifier: Apache-2.0
 
 from .import_export import (
+    AnomalyDetectionImportExportSample,
     DetectionImportExportSample,
     InstanceSegmentationImportExportSample,
     MulticlassClassificationImportExportSample,
@@ -9,6 +10,7 @@ from .import_export import (
 )
 from .sample_mode import SampleMode
 from .training import (
+    AnomalyDetectionTrainingSample,
     DetectionTrainingSample,
     InstanceSegmentationTrainingSample,
     MulticlassClassificationTrainingSample,
@@ -16,6 +18,8 @@ from .training import (
 )
 
 __all__ = [
+    "AnomalyDetectionImportExportSample",
+    "AnomalyDetectionTrainingSample",
     "DetectionImportExportSample",
     "DetectionTrainingSample",
     "InstanceSegmentationImportExportSample",

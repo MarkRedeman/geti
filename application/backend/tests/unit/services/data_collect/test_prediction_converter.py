@@ -7,7 +7,7 @@ import cv2
 import model_api.models.result
 import numpy as np
 import pytest
-from model_api.models import ClassificationResult, DetectionResult, InstanceSegmentationResult
+from model_api.models import AnomalyResult, ClassificationResult, DetectionResult, InstanceSegmentationResult
 from shapely.geometry import Polygon as ShapelyPolygon
 
 from app.models import DatasetItemAnnotation, FullImage, Label, LabelReference, Point, Polygon, Rectangle
@@ -420,6 +420,94 @@ def test_convert_prediction_segmentation_reduces_polygon_points() -> None:
     polygon = annotations[0].shape
     assert isinstance(polygon, Polygon)
     assert 3 <= len(polygon.points) < raw_point_count
+
+
+def _anomaly_labels() -> list[Label]:
+    project_id = uuid4()
+    return [
+        Label(id=uuid4(), project_id=project_id, name="Normal", color="#00FF00", hotkey="n"),
+        Label(id=uuid4(), project_id=project_id, name="Anomaly", color="#FF0000", hotkey="a"),
+    ]
+
+
+def test_convert_prediction_anomaly_with_mask_and_polygons() -> None:
+    labels = _anomaly_labels()
+    mask = np.zeros((100, 100), dtype=np.uint8)
+    mask[20:40, 30:60] = 1
+    prediction = AnomalyResult(pred_label="Anomaly", pred_mask=mask, pred_score=0.8)
+
+    annotations = convert_prediction(labels=labels, prediction=prediction)
+
+    assert len(annotations) == 2
+    assert annotations[0] == DatasetItemAnnotation(
+        shape=FullImage(),
+        labels=[LabelReference(id=labels[1].id)],
+        confidences=[0.8],
+    )
+    assert isinstance(annotations[1].shape, Polygon)
+    assert annotations[1].labels == [LabelReference(id=labels[1].id)]
+    assert annotations[1].confidences == [0.8]
+    xs = [point.x for point in annotations[1].shape.points]
+    ys = [point.y for point in annotations[1].shape.points]
+    assert (min(xs), min(ys), max(xs), max(ys)) == (30, 20, 59, 39)
+
+
+def test_convert_prediction_anomaly_mask_values_normalized() -> None:
+    labels = _anomaly_labels()
+    mask_255 = np.zeros((20, 20), dtype=np.uint8)
+    mask_255[2:8, 2:8] = 255
+    mask_001 = np.zeros((20, 20), dtype=np.uint8)
+    mask_001[2:8, 2:8] = 1
+
+    annotations_255 = convert_prediction(
+        labels=labels, prediction=AnomalyResult(pred_label="Anomaly", pred_mask=mask_255, pred_score=0.9)
+    )
+    annotations_001 = convert_prediction(
+        labels=labels, prediction=AnomalyResult(pred_label="Anomaly", pred_mask=mask_001, pred_score=0.9)
+    )
+
+    assert annotations_255[1].shape == annotations_001[1].shape
+
+
+def test_convert_prediction_anomaly_normal_has_no_polygons_and_complement_confidence() -> None:
+    labels = _anomaly_labels()
+    mask = np.ones((20, 20), dtype=np.uint8)
+    prediction = AnomalyResult(pred_label="Normal", pred_mask=mask, pred_score=0.2)
+
+    annotations = convert_prediction(labels=labels, prediction=prediction)
+
+    assert len(annotations) == 1
+    assert annotations[0].shape == FullImage()
+    assert annotations[0].labels == [LabelReference(id=labels[0].id)]
+    assert annotations[0].confidences == pytest.approx([0.8])
+
+
+def test_convert_prediction_anomaly_fallback_by_score() -> None:
+    labels = _anomaly_labels()
+
+    high = convert_prediction(labels=labels, prediction=AnomalyResult(pred_label=None, pred_score=0.9))
+    low = convert_prediction(labels=labels, prediction=AnomalyResult(pred_label=None, pred_score=0.1))
+
+    assert high[0].labels == [LabelReference(id=labels[1].id)]
+    assert high[0].confidences == pytest.approx([0.9])
+    assert low[0].labels == [LabelReference(id=labels[0].id)]
+    assert low[0].confidences == pytest.approx([0.9])
+
+
+def test_convert_prediction_anomaly_strict_unknown_label() -> None:
+    labels = _anomaly_labels()
+    prediction = AnomalyResult(pred_label="unknown", pred_score=0.9)
+
+    with pytest.raises(ValueError, match="cannot be resolved"):
+        convert_prediction(labels=labels, prediction=prediction, strict=True)
+
+    annotations = convert_prediction(labels=labels, prediction=prediction)
+    assert annotations[0].labels == [LabelReference(id=labels[1].id)]
+
+
+def test_get_confidence_scores_anomaly() -> None:
+    assert get_confidence_scores(prediction=AnomalyResult(pred_score=0.75)) == [0.75]
+    assert get_confidence_scores(prediction=AnomalyResult(pred_score=None)) == []
 
 
 def test_convert_prediction_segmentation_uses_mask_crops_at_their_offset() -> None:

@@ -25,6 +25,7 @@ from app.core.jobs.exec.exceptions import CancelledExc
 from app.core.run import ExecutionContext
 from app.datumaro_converter import SampleMode
 from app.datumaro_converter.domain.samples.training import (
+    AnomalyDetectionTrainingSample,
     DetectionTrainingSample,
     InstanceSegmentationTrainingSample,
     MulticlassClassificationTrainingSample,
@@ -2210,6 +2211,31 @@ def _make_multilabel_dataset(
     return dataset
 
 
+def _make_anomaly_dataset(
+    *polygon_counts: int, subset: Subset = Subset.TRAINING
+) -> Dataset[AnomalyDetectionTrainingSample]:
+    """Build an AnomalyDetectionTrainingSample dataset where each sample has the given number of polygons."""
+    dataset: Dataset[AnomalyDetectionTrainingSample] = Dataset(
+        AnomalyDetectionTrainingSample, categories={"label": _LABEL_CATEGORIES}
+    )
+    for count in polygon_counts:
+        polygons = np.empty(count, dtype=object)
+        polygons[:] = [
+            np.asarray([[0.0, 0.0], [1.0, 0.0], [1.0, 1.0], [0.0, 1.0]], dtype=np.float32) for _ in range(count)
+        ]
+        dataset.append(
+            AnomalyDetectionTrainingSample(
+                id=str(uuid4()),
+                image=_DUMMY_IMAGE,
+                image_info=_IMG_INFO,
+                subset=subset,
+                label=1,
+                polygons=polygons,
+            )
+        )
+    return dataset
+
+
 def _make_training_config(
     min_enabled: bool = False,
     min_value: int = 1,
@@ -2336,6 +2362,38 @@ class TestGetiTuneTrainerFilterDataset:
         result = fxt_getitune_trainer().filter_dataset(dm_dataset=dataset, task=task, training_config=training_config)
 
         assert len(result.df) == 2  # 1, 2 polygons pass
+
+    # ------------------------------------------------------------------
+    # Anomaly detection - polygons field
+    # ------------------------------------------------------------------
+
+    @pytest.mark.skipif(
+        not hasattr(GetiTuneTaskType, "ANOMALY_DETECTION"),
+        reason="getitune does not provide TaskType.ANOMALY_DETECTION yet",
+    )
+    def test_anomaly_min_filter(self, fxt_getitune_trainer: Callable[[], GetiTuneTrainer]) -> None:
+        """Anomaly samples below the polygon minimum are removed."""
+        task = Task(task_type=TaskType.ANOMALY_DETECTION)
+        dataset = _make_anomaly_dataset(0, 1, 2, 3)
+        training_config = _make_training_config(min_enabled=True, min_value=2)
+
+        result = fxt_getitune_trainer().filter_dataset(dm_dataset=dataset, task=task, training_config=training_config)
+
+        assert len(result.df) == 2
+
+    @pytest.mark.skipif(
+        not hasattr(GetiTuneTaskType, "ANOMALY_DETECTION"),
+        reason="getitune does not provide TaskType.ANOMALY_DETECTION yet",
+    )
+    def test_anomaly_max_filter(self, fxt_getitune_trainer: Callable[[], GetiTuneTrainer]) -> None:
+        """Anomaly samples above the polygon maximum are removed."""
+        task = Task(task_type=TaskType.ANOMALY_DETECTION)
+        dataset = _make_anomaly_dataset(1, 2, 3, 4)
+        training_config = _make_training_config(max_enabled=True, max_value=2)
+
+        result = fxt_getitune_trainer().filter_dataset(dm_dataset=dataset, task=task, training_config=training_config)
+
+        assert len(result.df) == 2
 
     # ------------------------------------------------------------------
     # Multiclass classification - scalar label field

@@ -94,3 +94,17 @@ class InstanceSegmentationTrainingSample(BaseTrainingSample):
     polygons: NDArrayFloat32 = polygon_field(dtype=pl.Float32())  # Ragged array (num_polygons, num_vertices, 2)
     label: NDArrayInt = label_field(dtype=pl.UInt16(), is_list=True)
     confidence: NDArrayFloat32 | None = numeric_field(dtype=pl.Float32(), is_list=True, semantic="confidence")
+
+
+@register_sample
+class AnomalyDetectionTrainingSample(BaseTrainingSample):
+    """
+    Sample for anomaly detection datasets.
+
+    Attributes:
+        label: Image-level label index (0-based; 0 = normal, 1 = anomaly)
+        polygons: Array of anomaly region polygons, each represented as a list of points in xy format
+    """
+
+    label: int | None = label_field(dtype=pl.UInt16(), is_list=False)
+    polygons: NDArrayFloat32 = polygon_field(dtype=pl.Float32())  # Ragged array (num_polygons, num_vertices, 2)

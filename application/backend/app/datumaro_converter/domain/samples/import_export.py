@@ -138,3 +138,27 @@ class InstanceSegmentationImportExportSample(BaseImportExportSample):
         if is_empty_label:
             return 1
         return len(self.polygons) if self.polygons is not None and self.user_reviewed else 0
+
+
+@register_sample
+class AnomalyDetectionImportExportSample(BaseImportExportSample):
+    """
+    Sample for anomaly detection datasets.
+
+    Attributes:
+        label: Image-level label index (0-based; 0 = normal, 1 = anomaly)
+        polygons: Array of anomaly region polygons, each represented as a list of points in xy format
+    """
+
+    label: int | None = label_field(dtype=pl.UInt16(), is_list=False)
+    polygons: NDArrayFloat32 | None = polygon_field(dtype=pl.Float32())  # Ragged array (num_polygons, num_vertices, 2)
+
+    @staticmethod
+    def annotation_type() -> AnnotationType:
+        return AnnotationType.POLYGON
+
+    @property
+    def annotations(self) -> int:
+        if self.user_reviewed and self.label is not None:
+            return 1 + (len(self.polygons) if self.polygons is not None else 0)
+        return 0

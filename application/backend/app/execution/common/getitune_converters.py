@@ -30,6 +30,8 @@ def get_getitune_task_type_by_task(task: Task) -> GetiTuneTaskType:
             return GetiTuneTaskType.DETECTION
         case TaskType.INSTANCE_SEGMENTATION:
             return GetiTuneTaskType.INSTANCE_SEGMENTATION
+        case TaskType.ANOMALY_DETECTION:
+            return GetiTuneTaskType.ANOMALY_DETECTION
         case _:
             raise ValueError(f"Unsupported task type: {task.task_type}")
 
@@ -48,6 +50,12 @@ def get_metric_by_task(task: Task) -> MetricCallable:
             return MeanAPCallable
         case TaskType.INSTANCE_SEGMENTATION:
             return MaskRLEMeanAPCallable
+        case TaskType.ANOMALY_DETECTION:
+            try:
+                from getitune.metrics import AnomalyDetectionMetricCallable
+            except ImportError:
+                from getitune.metrics.anomaly import AnomalyDetectionMetricCallable
+            return AnomalyDetectionMetricCallable
         case _:
             raise ValueError(f"Unsupported task type: {task.task_type}")
 
@@ -55,13 +63,20 @@ def get_metric_by_task(task: Task) -> MetricCallable:
 def get_getitune_dataset_class_by_task_type(getitune_task_type: GetiTuneTaskType) -> type[VisionDataset]:
     """Get the VisionDataset class corresponding to the given GetiTuneTaskType."""
     from getitune import TaskType as GetiTuneTaskType
-    from getitune.data import DetectionDataset, InstanceSegDataset, MulticlassClsDataset, MultilabelClsDataset
+    from getitune.data import (
+        AnomalyDetectionDataset,
+        DetectionDataset,
+        InstanceSegDataset,
+        MulticlassClsDataset,
+        MultilabelClsDataset,
+    )
 
     task_type_to_class: dict[GetiTuneTaskType, type[VisionDataset]] = {
         GetiTuneTaskType.MULTI_CLASS_CLS: MulticlassClsDataset,
         GetiTuneTaskType.MULTI_LABEL_CLS: MultilabelClsDataset,
         GetiTuneTaskType.DETECTION: DetectionDataset,
         GetiTuneTaskType.INSTANCE_SEGMENTATION: InstanceSegDataset,
+        GetiTuneTaskType.ANOMALY_DETECTION: AnomalyDetectionDataset,
     }
     try:
         return task_type_to_class[getitune_task_type]

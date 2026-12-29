@@ -43,6 +43,12 @@ class TestGetOtxTaskTypeByTask:
         with pytest.raises(ValueError, match="Unsupported task type"):
             get_getitune_task_type_by_task(task)
 
+    def test_anomaly_detection_task_type(self):
+        if not hasattr(GetiTuneTaskType, "ANOMALY_DETECTION"):
+            pytest.skip("getitune does not provide TaskType.ANOMALY_DETECTION yet")
+        task = Task(task_type=TaskType.ANOMALY_DETECTION)
+        assert get_getitune_task_type_by_task(task) is GetiTuneTaskType.ANOMALY_DETECTION
+
 
 class TestGetMetricByTask:
     @pytest.mark.parametrize(
@@ -65,6 +71,17 @@ class TestGetMetricByTask:
         task.task_type = "semantic_segmentation"
         with pytest.raises(ValueError, match="Unsupported task type"):
             get_metric_by_task(task)
+
+    def test_anomaly_detection_metric(self):
+        try:
+            from getitune.metrics import AnomalyDetectionMetricCallable
+        except ImportError:
+            try:
+                from getitune.metrics.anomaly import AnomalyDetectionMetricCallable
+            except ImportError:
+                pytest.skip("getitune does not provide AnomalyDetectionMetricCallable yet")
+        task = Task(task_type=TaskType.ANOMALY_DETECTION)
+        assert get_metric_by_task(task) is AnomalyDetectionMetricCallable
 
 
 class TestGetOtxDatasetClassByTaskType:
@@ -93,6 +110,15 @@ class TestGetOtxDatasetClassByTaskType:
         """A getitune task type without a mapped dataset class must raise ValueError."""
         with pytest.raises(ValueError, match="Unsupported getitune task type"):
             get_getitune_dataset_class_by_task_type(getitune_task_type)
+
+    def test_anomaly_detection_dataset_class(self):
+        if not hasattr(GetiTuneTaskType, "ANOMALY_DETECTION"):
+            pytest.skip("getitune does not provide TaskType.ANOMALY_DETECTION yet")
+        try:
+            from getitune.data import AnomalyDetectionDataset
+        except ImportError:
+            pytest.skip("getitune does not provide AnomalyDetectionDataset yet")
+        assert get_getitune_dataset_class_by_task_type(GetiTuneTaskType.ANOMALY_DETECTION) is AnomalyDetectionDataset
 
 
 class TestConvertMetrics:
