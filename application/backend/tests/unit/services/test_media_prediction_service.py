@@ -196,6 +196,7 @@ class TestMediaPredictionServiceUnit:
         fxt_media_service.get_plane_binaries.assert_not_called()
         fxt_media_numpy_loader.load_media_binary.assert_not_called()
         fxt_inference_server.infer_batch.assert_not_called()
+        fxt_inference_server.infer_batch_with_overlays.assert_not_called()
 
     def test_aggregate_ome_budget_rejects_before_loading(self, fxt_media_prediction_service, fxt_media_service):
         from app.models.ome import OmeImageMetadata
@@ -492,16 +493,30 @@ class TestMediaPredictionServiceUnit:
         }
 
         media_prediction_service = fxt_media_prediction_service()
-        result = media_prediction_service._convert_result(loaded_media=loaded_media, inference_result=inference_result)
+        overlays = {
+            (image_id, None): "data:image/png;base64,image-overlay",
+            (video_id, 1): "data:image/png;base64,frame-overlay",
+        }
+        result = media_prediction_service._convert_result(
+            loaded_media=loaded_media, inference_result=inference_result, overlays=overlays
+        )
         assert result == BatchInferenceResult(
             predictions=[
-                BatchInferencePrediction(media=BatchInferenceMedia(id=image_id), prediction=[image_annotation]),
+                BatchInferencePrediction(
+                    media=BatchInferenceMedia(id=image_id),
+                    prediction=[image_annotation],
+                    overlay="data:image/png;base64,image-overlay",
+                ),
                 BatchInferencePrediction(media=BatchInferenceMedia(id=video_id, frame_index=0), prediction=[]),
                 BatchInferencePrediction(
-                    media=BatchInferenceMedia(id=video_id, frame_index=1), prediction=[video_frame_annotation]
+                    media=BatchInferenceMedia(id=video_id, frame_index=1),
+                    prediction=[video_frame_annotation],
+                    overlay="data:image/png;base64,frame-overlay",
                 ),
                 BatchInferencePrediction(
-                    media=BatchInferenceMedia(id=video_id, frame_index=2), prediction=[video_frame_annotation]
+                    media=BatchInferenceMedia(id=video_id, frame_index=2),
+                    prediction=[video_frame_annotation],
+                    overlay="data:image/png;base64,frame-overlay",
                 ),
                 BatchInferencePrediction(media=BatchInferenceMedia(id=video_id, frame_index=3), prediction=[]),
             ]
@@ -519,7 +534,7 @@ class TestMediaPredictionServiceUnit:
         infer_batch_result = {}
 
         fxt_label_service.list_all.return_value = labels
-        fxt_inference_server.infer_batch.return_value = infer_batch_result
+        fxt_inference_server.infer_batch_with_overlays.return_value = (infer_batch_result, {})
 
         request = MediaListPredictionRequest(model_id=model_id, media=[], device="AUTO")
         device = DeviceInfo(type=DeviceType.CPU, name="CPU", memory=None, index=None)
@@ -539,7 +554,7 @@ class TestMediaPredictionServiceUnit:
         mock_load_media.assert_called_once_with(project=project, request=request)
         mock_convert_to_inference_input.assert_called_once_with(project=project, loaded_media=loaded_media)
         fxt_label_service.list_all.assert_called_once_with(project_id=project.id)
-        fxt_inference_server.infer_batch.assert_called_once_with(
+        fxt_inference_server.infer_batch_with_overlays.assert_called_once_with(
             project_id=project.id,
             model_id=model_id,
             model_variant_id=None,
@@ -548,7 +563,9 @@ class TestMediaPredictionServiceUnit:
             inputs=inputs,
             confidence_threshold=None,
         )
-        mock_convert_result.assert_called_once_with(loaded_media=loaded_media, inference_result=infer_batch_result)
+        mock_convert_result.assert_called_once_with(
+            loaded_media=loaded_media, inference_result=infer_batch_result, overlays={}
+        )
         assert result == batch_inference_result
 
     @pytest.mark.parametrize("confidence_threshold", [0.8, None], ids=["with_threshold", "without_threshold"])
@@ -561,6 +578,7 @@ class TestMediaPredictionServiceUnit:
             model_id=uuid4(), media=[], device="AUTO", confidence_threshold=confidence_threshold
         )
         device = DeviceInfo(type=DeviceType.CPU, name="CPU", memory=None, index=None)
+        fxt_inference_server.infer_batch_with_overlays.return_value = ({}, {})
 
         media_prediction_service = fxt_media_prediction_service()
         with (
@@ -570,7 +588,10 @@ class TestMediaPredictionServiceUnit:
         ):
             media_prediction_service.predict_media(project=project, request=request, device=device)
 
-        assert fxt_inference_server.infer_batch.call_args.kwargs["confidence_threshold"] == confidence_threshold
+        assert (
+            fxt_inference_server.infer_batch_with_overlays.call_args.kwargs["confidence_threshold"]
+            == confidence_threshold
+        )
 
     @pytest.mark.parametrize(
         "frame_index, keyframe_indexes, expected",

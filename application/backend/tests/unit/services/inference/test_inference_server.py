@@ -752,6 +752,40 @@ class TestInferenceServer:
         assert passed_batch[0].dtype == np.uint8
         assert result == {(media_id, 15): [annotation]}
 
+    def test_infer_batch_with_overlays_returns_anomaly_overlay(self, tmp_path) -> None:
+        from model_api.models import AnomalyResult
+
+        media_id = uuid4()
+        model = Mock(spec=Model)
+        anomaly_map = np.zeros((20, 20), dtype=np.uint8)
+        anomaly_map[5:15, 5:15] = 255
+        pred_mask = np.zeros((20, 20), dtype=np.uint8)
+        pred_mask[5:15, 5:15] = 1
+        model.infer_batch.return_value = [
+            AnomalyResult(
+                anomaly_map=anomaly_map,
+                pred_mask=pred_mask,
+                pred_label="Anomaly",
+                pred_score=0.9,
+            )
+        ]
+        input_item = BatchInferenceInput(media_id=media_id, data=np.zeros((20, 20, 3), dtype=np.uint8))
+        server = InferenceServer(data_dir=Path(tmp_path))
+        entry = _seed_entry(server, model=model)
+
+        annotations, overlays = server.infer_batch_with_overlays(
+            project_id=entry.project_id,
+            model_id=entry.model_id,
+            model_variant_id=entry.variant_id,
+            device=entry.device,
+            labels=[],
+            inputs=[input_item],
+        )
+
+        assert annotations == {(media_id, None): []}
+        assert (media_id, None) in overlays
+        assert overlays[media_id, None].startswith("data:image/png;base64,")
+
     def test_infer_batch_not_loaded(self, tmp_path) -> None:
         """Inferring with an empty cache loads the requested model instead of failing."""
         server = InferenceServer(data_dir=Path(tmp_path))

@@ -43,6 +43,7 @@ class BatchInferenceMedia:
 class BatchInferencePrediction:
     media: BatchInferenceMedia
     prediction: list[DatasetItemAnnotation]
+    overlay: str | None = None
 
 
 @dataclass(frozen=True)

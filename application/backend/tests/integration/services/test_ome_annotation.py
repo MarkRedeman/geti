@@ -172,10 +172,10 @@ def test_predict_plane_range_stride_and_registered_plane(
     server = Mock()
     captured = []
 
-    def infer_batch(**kwargs):
+    def infer_batch_with_overlays(**kwargs):
         inputs = kwargs["inputs"]
         captured.extend(inputs)
-        return {
+        annotations = {
             item.key: [
                 DatasetItemAnnotation(
                     labels=[LabelReference(id=UUID(fxt_db_labels[0].id))],
@@ -184,8 +184,9 @@ def test_predict_plane_range_stride_and_registered_plane(
             ]
             for item in inputs
         }
+        return annotations, {}
 
-    server.infer_batch.side_effect = infer_batch
+    server.infer_batch_with_overlays.side_effect = infer_batch_with_overlays
     predictor = MediaPredictionService(
         fxt_label_service, service, server, 5, MediaNumpyLoader(service), db_session=db_session
     )

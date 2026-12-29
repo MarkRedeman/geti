@@ -23,6 +23,7 @@ from .model_registry import EntryState, ModelCacheEntry
 
 if TYPE_CHECKING:
     from model_api.models import Model
+    from model_api.models.result import Result
 
 LOCK_ACQUIRE_TIMEOUT = 30  # seconds
 RETRY_INTERVAL = 0.05  # seconds, sleep between spin-retries
@@ -502,6 +503,52 @@ class InferenceServer:
             status = InferenceStatus.IDLE
         return InferenceState(status=status, models=models)
 
+    def _run_inference(
+        self,
+        project_id: UUID,
+        model_id: UUID,
+        device: DeviceInfo,
+        inputs: list[BatchInferenceInput],
+        model_variant_id: UUID | None = None,
+        confidence_threshold: float | None = None,
+    ) -> list["Result"]:
+        """Run the model under the per-model inference lock and return raw ModelAPI results."""
+        entry = self._acquire(project_id=project_id, model_id=model_id, device=device, variant_id=model_variant_id)
+        try:
+            if not entry.infer_lock.acquire(timeout=self._infer_lock_timeout):
+                raise InferenceBusyError
+            try:
+                handle = entry.handle
+                if handle is None:  # evicted between the lease and the inference lock
+                    raise InferenceBusyError
+                # Applied under the same lock as the inference, so concurrent requests cannot swap it mid-flight
+                if confidence_threshold is not None:
+                    self._set_confidence_threshold(handle.model, confidence_threshold)
+                logger.debug("Running inference on batch of {} inputs", len(inputs))
+
+                input_data = [inp.data for inp in inputs]
+                inference_result = handle.infer_batch(input_data)
+            finally:
+                entry.infer_lock.release()
+        finally:
+            self._release(entry)
+        return inference_result
+
+    @staticmethod
+    def _build_overlay(result: "Result") -> str | None:
+        """Build a heatmap overlay data URL for anomaly results, or None for other tasks."""
+        from model_api.models.result import AnomalyResult
+
+        from app.utils.visualization import anomaly_heatmap_overlay_data_url
+
+        if not isinstance(result, AnomalyResult) or result.anomaly_map is None:
+            return None
+        try:
+            return anomaly_heatmap_overlay_data_url(result.anomaly_map, result.pred_mask)
+        except Exception:
+            logger.exception("Failed to render anomaly heatmap overlay")
+            return None
+
     def infer_batch(
         self,
         project_id: UUID,
@@ -534,30 +581,49 @@ class InferenceServer:
         Raises:
             InferenceBusyError: if the model could not be leased, or is busy with another inference.
         """
-        entry = self._acquire(project_id=project_id, model_id=model_id, device=device, variant_id=model_variant_id)
-        try:
-            if not entry.infer_lock.acquire(timeout=self._infer_lock_timeout):
-                raise InferenceBusyError
-            try:
-                handle = entry.handle
-                if handle is None:  # evicted between the lease and the inference lock
-                    raise InferenceBusyError
-                # Applied under the same lock as the inference, so concurrent requests cannot swap it mid-flight
-                if confidence_threshold is not None:
-                    self._set_confidence_threshold(handle.model, confidence_threshold)
-                logger.debug("Running inference on batch of {} inputs", len(inputs))
+        annotations, _ = self.infer_batch_with_overlays(
+            project_id=project_id,
+            model_id=model_id,
+            device=device,
+            labels=labels,
+            inputs=inputs,
+            model_variant_id=model_variant_id,
+            confidence_threshold=confidence_threshold,
+        )
+        return annotations
 
-                input_data = [inp.data for inp in inputs]
-                inference_result = handle.infer_batch(input_data)
-            finally:
-                entry.infer_lock.release()
-        finally:
-            self._release(entry)
+    def infer_batch_with_overlays(
+        self,
+        project_id: UUID,
+        model_id: UUID,
+        device: DeviceInfo,
+        labels: list[Label],
+        inputs: list[BatchInferenceInput],
+        model_variant_id: UUID | None = None,
+        confidence_threshold: float | None = None,
+    ) -> tuple[dict[InferenceResultKey, list[DatasetItemAnnotation]], dict[InferenceResultKey, str]]:
+        """Run batch inference and also render anomaly heatmap overlays when applicable.
 
-        return {
-            input.key: convert_prediction(labels=labels, prediction=inference_result[idx])
-            for idx, input in enumerate(inputs)
-        }
+        Returns:
+            A tuple of ``(annotations, overlays)`` dictionaries keyed by the input result key.
+        """
+        results = self._run_inference(
+            project_id=project_id,
+            model_id=model_id,
+            device=device,
+            inputs=inputs,
+            model_variant_id=model_variant_id,
+            confidence_threshold=confidence_threshold,
+        )
+        annotations: dict[InferenceResultKey, list[DatasetItemAnnotation]] = {}
+        overlays: dict[InferenceResultKey, str] = {}
+        for idx, input_item in enumerate(inputs):
+            result = results[idx]
+            annotations[input_item.key] = convert_prediction(labels=labels, prediction=result)
+            overlay = self._build_overlay(result)
+            if overlay is not None:
+                overlays[input_item.key] = overlay
+        return annotations, overlays
 
     def evict_expired(self) -> None:
         """Unload every cached model that has been idle for longer than the configured TTL."""

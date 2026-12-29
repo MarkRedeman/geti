@@ -238,8 +238,12 @@ class MediaPredictionService(BaseSessionManagedService):
         return before if (frame_index - before) <= (after - frame_index) else after
 
     def _convert_result(
-        self, loaded_media: LoadedMedia, inference_result: dict[InferenceResultKey, list[DatasetItemAnnotation]]
+        self,
+        loaded_media: LoadedMedia,
+        inference_result: dict[InferenceResultKey, list[DatasetItemAnnotation]],
+        overlays: dict[InferenceResultKey, str] | None = None,
     ) -> BatchInferenceResult:
+        overlays = overlays or {}
         predictions: list[BatchInferencePrediction] = []
         for single_media in loaded_media.single_media:
             z = single_media.z_index if isinstance(single_media, OmePlane) else None
@@ -249,6 +253,7 @@ class MediaPredictionService(BaseSessionManagedService):
                 BatchInferencePrediction(
                     media=BatchInferenceMedia(id=single_media.id, z_index=z, t_index=t),
                     prediction=inference_result[key],
+                    overlay=overlays.get(key),
                 )
             )
         for image, indexes in loaded_media.ome_planes.items():
@@ -256,6 +261,7 @@ class MediaPredictionService(BaseSessionManagedService):
                 BatchInferencePrediction(
                     media=BatchInferenceMedia(id=image.id, z_index=z, t_index=t),
                     prediction=inference_result[image.id, z, t],
+                    overlay=overlays.get((image.id, z, t)),
                 )
                 for z, t in indexes
             )
@@ -265,6 +271,11 @@ class MediaPredictionService(BaseSessionManagedService):
             keyframe_predictions: dict[int, list[DatasetItemAnnotation]] = {
                 frame.frame_index: inference_result[(video.id, frame.frame_index)] for frame in frames if not frame.skip
             }
+            keyframe_overlays: dict[int, str] = {
+                frame.frame_index: overlays[(video.id, frame.frame_index)]
+                for frame in frames
+                if not frame.skip and (video.id, frame.frame_index) in overlays
+            }
 
             # Sorted keyframe indexes for nearest-keyframe lookup
             keyframe_indexes = sorted(keyframe_predictions.keys())
@@ -272,12 +283,16 @@ class MediaPredictionService(BaseSessionManagedService):
             for frame in frames:
                 if not frame.skip:
                     prediction = keyframe_predictions[frame.frame_index]
+                    frame_overlay = overlays.get((video.id, frame.frame_index))
                 else:
                     nearest = self._find_nearest_keyframe_index(frame.frame_index, keyframe_indexes)
                     prediction = keyframe_predictions[nearest]
+                    frame_overlay = keyframe_overlays.get(nearest)
                 predictions.append(
                     BatchInferencePrediction(
-                        media=BatchInferenceMedia(id=video.id, frame_index=frame.frame_index), prediction=prediction
+                        media=BatchInferenceMedia(id=video.id, frame_index=frame.frame_index),
+                        prediction=prediction,
+                        overlay=frame_overlay,
                     )
                 )
 
@@ -314,7 +329,7 @@ class MediaPredictionService(BaseSessionManagedService):
 
         labels = self._label_service.list_all(project_id=project.id)
 
-        result = self._inference_server.infer_batch(
+        result, overlays = self._inference_server.infer_batch_with_overlays(
             project_id=project.id,
             model_id=request.model_id,
             model_variant_id=request.model_variant_id,
@@ -323,4 +338,4 @@ class MediaPredictionService(BaseSessionManagedService):
             inputs=inputs,
             confidence_threshold=request.confidence_threshold,
         )
-        return self._convert_result(loaded_media=loaded_media, inference_result=result)
+        return self._convert_result(loaded_media=loaded_media, inference_result=result, overlays=overlays)

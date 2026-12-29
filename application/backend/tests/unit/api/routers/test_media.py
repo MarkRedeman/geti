@@ -2829,6 +2829,7 @@ class TestMediaEndpoints:
                         "id": str(media_id),
                         "frame_index": frame_index,
                     },
+                    "overlay": None,
                     "prediction": [
                         {
                             "confidences": None,

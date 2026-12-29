@@ -133,6 +133,56 @@ class TestAnomalyVisualizerCreator(unittest.TestCase):
         creator.create_visualization.assert_called_once_with(original_image, predictions, {"Anomaly": "#FF0000"})
 
 
+class TestAnomalyHeatmapOverlayHelper(unittest.TestCase):
+    def test_returns_rgba_png_data_url(self):
+        import base64
+        import io
+
+        from PIL import Image as PILImage
+
+        from app.utils.visualization import anomaly_heatmap_overlay_data_url
+
+        anomaly_map = np.zeros((20, 30), dtype=np.uint8)
+        anomaly_map[5:15, 8:20] = 200
+        pred_mask = np.zeros((20, 30), dtype=np.uint8)
+        pred_mask[5:15, 8:20] = 1
+        data_url = anomaly_heatmap_overlay_data_url(anomaly_map, pred_mask)
+
+        assert data_url is not None
+        assert data_url.startswith("data:image/png;base64,")
+        raw = base64.b64decode(data_url.split(",", 1)[1])
+        image = PILImage.open(io.BytesIO(raw))
+        assert image.mode == "RGBA"
+        assert image.size == (30, 20)
+        rgba = np.asarray(image)
+        assert rgba[10, 12, 3] > rgba[0, 0, 3]
+
+    def test_downscales_large_map_and_handles_invalid(self):
+        import base64
+        import io
+
+        from PIL import Image as PILImage
+
+        from app.utils.visualization import anomaly_heatmap_overlay_data_url
+
+        anomaly_map = np.full((2048, 1024), 128, dtype=np.uint8)
+        data_url = anomaly_heatmap_overlay_data_url(anomaly_map, max_dimension=256)
+        assert data_url is not None
+        raw = base64.b64decode(data_url.split(",", 1)[1])
+        image = PILImage.open(io.BytesIO(raw))
+        assert max(image.size) <= 256
+
+        assert anomaly_heatmap_overlay_data_url(np.zeros((0, 0), dtype=np.uint8)) is None
+        assert anomaly_heatmap_overlay_data_url(np.zeros((10,), dtype=np.uint8)) is None
+
+    def test_handles_float_map_without_mask(self):
+        from app.utils.visualization import anomaly_heatmap_overlay_data_url
+
+        data_url = anomaly_heatmap_overlay_data_url(np.linspace(0.0, 1.0, 100, dtype=np.float32).reshape(10, 10))
+        assert data_url is not None
+        assert data_url.startswith("data:image/png;base64,")
+
+
 class TestVisualizationHelpers(unittest.TestCase):
     def test_compute_scale_handles_none_or_empty(self):
         assert _compute_scale(None) == 1.0  # type: ignore[arg-type]
