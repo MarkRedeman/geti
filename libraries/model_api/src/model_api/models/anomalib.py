@@ -16,6 +16,7 @@ from typing import TYPE_CHECKING, Any
 import numpy as np
 
 from model_api.models.anomaly import AnomalyDetection
+from model_api.models.parameters import ParameterRegistry
 from model_api.models.result import ClassificationResult, Label
 
 if TYPE_CHECKING:
@@ -54,6 +55,12 @@ class AnomalibClassification(AnomalyDetection):
     ) -> None:
         super().__init__(inference_adapter, configuration, preload=preload)
 
+    @classmethod
+    def parameters(cls) -> dict[str, Any]:
+        parameters = super().parameters()
+        parameters.update(ParameterRegistry.CONFIDENCE_THRESHOLD)
+        return parameters
+
     def _resolve_labels(self) -> tuple[list[str], int, int]:
         """Return labels and indices for ``(normal_id, anomaly_id)``."""
         labels = list(self.params.labels or [])
@@ -84,11 +91,24 @@ class AnomalibClassification(AnomalyDetection):
             return 1.0 if raw_score >= threshold else 0.0
         return float(np.clip((raw_score - (threshold - scale / 2.0)) / scale, 0.0, 1.0))
 
-    def _extract_anomaly_score(self, outputs: dict[str, np.ndarray]) -> float:
-        """Extract the raw image-level anomaly score from either output contract."""
+    def _outputs_are_normalized(self, four_outputs: bool) -> bool:
+        """Return whether exported scores are already post-processed to ``[0, 1]``.
+
+        Anomalib export includes its post-processor by default, producing the four
+        named outputs with normalized ``pred_score``/``anomaly_map``. Single-output
+        exports contain raw scores/maps that still need threshold normalization.
+        """
+        metadata = self._read_rt_info("anomalib_outputs_normalized")
+        if metadata is not None:
+            return metadata.strip().lower() in ("true", "1", "yes")
+        return four_outputs
+
+    def _extract_anomaly_score(self, outputs: dict[str, np.ndarray]) -> tuple[float, bool]:
+        """Extract the image-level anomaly score and whether it is normalized."""
         anomalib_keys = ("pred_score", "pred_label", "pred_mask", "anomaly_map")
         if all(key in outputs for key in anomalib_keys):
-            return float(np.asarray(outputs["pred_score"]).reshape(-1)[0])
+            score = float(np.asarray(outputs["pred_score"]).reshape(-1)[0])
+            return score, self._outputs_are_normalized(four_outputs=True)
 
         first_output_name = next(iter(self.outputs), None)
         if first_output_name is not None and first_output_name in outputs:
@@ -96,7 +116,7 @@ class AnomalibClassification(AnomalyDetection):
         else:
             predictions = outputs[next(iter(outputs))]
         predictions = np.asarray(predictions)
-        return float(predictions.max())
+        return float(predictions.max()), self._outputs_are_normalized(four_outputs=False)
 
     def postprocess(self, outputs: dict[str, np.ndarray], meta: dict[str, Any]) -> ClassificationResult:
         """Post-process anomaly outputs into a two-class classification result.
@@ -109,8 +129,8 @@ class AnomalibClassification(AnomalyDetection):
             ClassificationResult: Results with both labels sorted by confidence
         """
         del meta
-        raw_score = self._extract_anomaly_score(outputs)
-        p_anomaly = self._anomaly_probability(raw_score)
+        raw_score, normalized = self._extract_anomaly_score(outputs)
+        p_anomaly = float(np.clip(raw_score, 0.0, 1.0)) if normalized else self._anomaly_probability(raw_score)
         p_normal = 1.0 - p_anomaly
 
         labels, normal_id, anomaly_id = self._resolve_labels()

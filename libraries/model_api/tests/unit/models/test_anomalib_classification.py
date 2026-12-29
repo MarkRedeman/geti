@@ -282,6 +282,60 @@ class TestFourOutputPostprocess:
         assert result.top_labels[1].id == 0
         assert result.top_labels[1].confidence == pytest.approx(0.2)
 
+    def test_four_outputs_use_already_normalized_pred_score(self):
+        metadata = {
+            "anomalib_image_threshold": "36.0",
+            "anomalib_normalization_scale": "17.5",
+            "anomalib_outputs_normalized": "True",
+        }
+        outputs = {
+            "pred_score": np.array([0.8], dtype=np.float32),
+            "pred_label": np.array([1]),
+            "pred_mask": np.zeros((1, 1, 32, 32), dtype=np.float32),
+            "anomaly_map": np.ones((1, 1, 32, 32), dtype=np.float32) * 0.5,
+        }
+        model = _make_model(
+            metadata=metadata,
+            configuration={"labels": ["Normal", "Anomaly"]},
+            outputs={
+                "pred_score": (1,),
+                "pred_label": (1,),
+                "pred_mask": (1, 1, 32, 32),
+                "anomaly_map": (1, 1, 32, 32),
+            },
+        )
+        result = model.postprocess(outputs, {"original_shape": (100, 100, 3)})
+
+        assert result.top_labels[0].id == 1
+        assert result.top_labels[0].confidence == pytest.approx(0.8)
+        assert result.top_labels[1].confidence == pytest.approx(0.2)
+
+    def test_four_outputs_can_be_raw_when_metadata_says_unnormalized(self):
+        metadata = {
+            "anomalib_image_threshold": "0.7",
+            "anomalib_normalization_scale": "0.4",
+            "anomalib_outputs_normalized": "False",
+        }
+        outputs = {
+            "pred_score": np.array([0.8], dtype=np.float32),
+            "pred_label": np.array([1]),
+            "pred_mask": np.zeros((1, 1, 16, 16), dtype=np.float32),
+            "anomaly_map": np.ones((1, 1, 16, 16), dtype=np.float32),
+        }
+        model = _make_model(
+            metadata=metadata,
+            configuration={"labels": ["Normal", "Anomaly"]},
+            outputs={
+                "pred_score": (1,),
+                "pred_label": (1,),
+                "pred_mask": (1, 1, 16, 16),
+                "anomaly_map": (1, 1, 16, 16),
+            },
+        )
+        result = model.postprocess(outputs, {"original_shape": (100, 100, 3)})
+
+        assert result.top_labels[0].confidence == pytest.approx(0.75)
+
 
 class TestLabels:
     def test_defaults_to_normal_and_anomaly_when_labels_missing(self):
