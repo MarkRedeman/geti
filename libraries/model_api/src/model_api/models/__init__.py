@@ -4,6 +4,7 @@
 #
 
 from .action_classification import ActionClassificationModel
+from .anomalib import AnomalibClassification
 from .anomaly import AnomalyDetection
 from .classification import ClassificationModel
 from .detection_model import DetectionModel
@@ -60,6 +61,7 @@ segmentation_models = [
 __all__ = [
     "ActionClassificationModel",
     "add_rotated_rects",
+    "AnomalibClassification",
     "AnomalyDetection",
     "AnomalyResult",
     "classification_models",

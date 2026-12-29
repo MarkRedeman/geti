@@ -83,6 +83,7 @@ class Model:
             self.inference_adapter,
             ONNXRuntimeAdapter,
         ) and self.__model__ not in {
+            "AnomalibClassification",
             "Classification",
             "DETRInstSeg",
             "MaskRCNN",
@@ -91,8 +92,8 @@ class Model:
             "YOLODETR",
         }:
             self.raise_error(
-                "ONNXRuntimeAdapter is only supported for Classification, DETRInstSeg, MaskRCNN, SSD,"
-                " Segmentation, and YOLODETR wrappers",
+                "ONNXRuntimeAdapter is only supported for AnomalibClassification, Classification, DETRInstSeg,"
+                " MaskRCNN, SSD, Segmentation, and YOLODETR wrappers",
             )
 
         self.inputs = self.inference_adapter.get_input_layers()

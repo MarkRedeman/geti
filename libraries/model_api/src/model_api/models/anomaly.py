@@ -59,14 +59,64 @@ class AnomalyDetection(ImageModel):
 
     __model__ = "AnomalyDetection"
 
+    _ANOMALIB_FLOAT_METADATA = (
+        ("anomalib_image_threshold", "image_threshold"),
+        ("anomalib_pixel_threshold", "pixel_threshold"),
+        ("anomalib_normalization_scale", "normalization_scale"),
+    )
+
     def __init__(
         self,
         inference_adapter: InferenceAdapter,
         configuration: dict = {},
         preload: bool = False,
     ) -> None:
-        super().__init__(inference_adapter, configuration, preload)
+        super().__init__(inference_adapter, configuration, preload=False)
+        self._apply_anomalib_metadata_defaults()
         self._check_io_number(1, (1, 4))
+        if preload:
+            self.load()
+
+    def _read_rt_info(self, key: str) -> str | None:
+        """Read a ``model_info/<key>`` value, returning None when it is absent."""
+        try:
+            value = self.inference_adapter.get_rt_info(["model_info", key])
+        except RuntimeError:
+            return None
+        if value is None:
+            return None
+        if hasattr(value, "astype"):
+            value = value.astype(str)
+        text = str(value).strip()
+        if text in ("", "None"):
+            return None
+        return text
+
+    def _apply_anomalib_metadata_defaults(self) -> None:
+        """Apply embedded Anomalib metadata when no explicit value was configured.
+
+        Values from the configuration dictionary or standard ``model_info`` keys take
+        precedence; Anomalib-specific metadata keys only fill in missing parameters.
+        """
+        for metadata_key, param_name in self._ANOMALIB_FLOAT_METADATA:
+            if hasattr(self, f"_{param_name}"):
+                continue
+            raw_value = self._read_rt_info(metadata_key)
+            if raw_value is None:
+                continue
+            try:
+                value = float(raw_value)
+            except ValueError:
+                self.logger.warning(f"Ignoring invalid Anomalib metadata {metadata_key}={raw_value!r}")
+                continue
+            setattr(self, f"_{param_name}", value)
+
+        if not hasattr(self, "_task"):
+            task = self._read_rt_info("anomalib_task")
+            if task is not None:
+                task = task.lower()
+                if task in ("classification", "segmentation", "detection"):
+                    self._task = task
 
     def _resize_image(self, image: np.ndarray) -> tuple[np.ndarray, dict]:
         if (
