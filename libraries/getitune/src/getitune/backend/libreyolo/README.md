@@ -39,6 +39,9 @@ LibreYOLO code is MIT-licensed. Model weights carry their own licenses; LibreYOL
 | [LibreYOLO9-S](./../../recipe/detection/libreyolo9_s.yaml)                                | Detection                  | `LibreYOLO9s` |
 | [LibreYOLO9-M](./../../recipe/detection/libreyolo9_m.yaml)                                | Detection                  | `LibreYOLO9m` |
 | [LibreYOLO9-C](./../../recipe/detection/libreyolo9_c.yaml)                                | Detection                  | `LibreYOLO9c` |
+| [LibreRTMDet-S](./../../recipe/detection/libreyolo_rtmdet_s.yaml)                         | Detection                  | `LibreRTMDets` |
+| [LibrePICODET-S](./../../recipe/detection/libreyolo_picodet_s.yaml)                       | Detection                  | `LibrePICODETs` |
+| [LibrePPYOLOE-S](./../../recipe/detection/libreyolo_ppyoloe_s.yaml)                       | Detection                  | `LibrePPYOLOEs` |
 | [LibreSegformer-B0](./../../recipe/semantic_segmentation/libreyolo_segformer_b0.yaml)      | Semantic Segmentation      | `LibreSegformerb0-sem` |
 
 The wrapper is family-agnostic: any trainable LibreYOLO family with a compatible task can be used by adding a recipe and an OpenVINO/ONNX post-processing decoder in `model_api`.

@@ -149,7 +149,7 @@ def _decode_yolo_style_detection(
         raise ValueError(msg)
 
     # Embedded NMS: rows are [x1, y1, x2, y2, score, class] (zero padded).
-    if output.shape[1] == 6 and output.shape[0] != 6:
+    if output.shape[1] == 6 and output.shape[0] <= 512:
         rows = output[output[:, 4] > conf_threshold]
         if not len(rows):
             return DetectionCandidates(
@@ -184,13 +184,15 @@ DetectorDecoder = Callable[..., DetectionCandidates]
 
 _DETECTION_DECODERS: dict[str, DetectorDecoder] = {
     "libreyolo26": _decode_libreyolo26_detection,
-    # YOLO9-family outputs share the pre-NMS [B, 4+nc, N] layout.
+    # Families exporting (boxes, scores) or [B, N, 4+nc] / [B, 4+nc, N]
+    # decoded boxes + per-class scores before NMS.
+    "ppyoloe": _decode_libreyolo26_detection,
     "yolo9": _decode_yolo_style_detection,
     "yolo9_e2e": _decode_yolo_style_detection,
     "yolo9_p2": _decode_yolo_style_detection,
-    "yolonas": _decode_yolo_style_detection,
     "yolox": _decode_yolo_style_detection,
-    "yolo7": _decode_yolo_style_detection,
+    "rtmdet": _decode_yolo_style_detection,
+    "picodet": _decode_yolo_style_detection,
 }
 
 

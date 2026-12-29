@@ -107,6 +107,15 @@ def test_yolo_style_decoder_pre_nms():
     np.testing.assert_allclose(result.boxes, [[10, 10, 20, 20]], atol=1e-5)
 
 
+def test_yolo_style_decoder_pre_nms_six_columns_with_many_anchors():
+    pred = np.zeros((1, 8400, 6), dtype=np.float32)
+    pred[0, 0, :4] = [10.0, 10.0, 20.0, 20.0]
+    pred[0, 0, 4:] = [0.9, 0.1]
+    result = _decode_yolo_style_detection({"output": pred}, conf_threshold=0.5, width=640, height=640)
+    assert result.labels.tolist() == [0]
+    np.testing.assert_allclose(result.boxes, [[10, 10, 20, 20]], atol=1e-5)
+
+
 def test_yolo_style_decoder_embedded_nms():
     pred = np.array(
         [[[10.0, 10.0, 20.0, 20.0, 0.9, 1.0], [0.0, 0.0, 0.0, 0.0, 0.0, 0.0]]],

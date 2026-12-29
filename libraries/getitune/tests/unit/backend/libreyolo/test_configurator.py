@@ -4,10 +4,32 @@ from __future__ import annotations
 
 from pathlib import Path
 
+import pytest
+
 from getitune import TaskType
 from getitune.backend.libreyolo.tools.configurator import Configurator
 
 RECIPE_DIR = Path(__file__).parents[4] / "src" / "getitune" / "recipe"
+
+
+@pytest.mark.parametrize(
+    "recipe_path",
+    [
+        "detection/libreyolo26_n.yaml",
+        "detection/libreyolo9_t.yaml",
+        "detection/libreyolo_rtmdet_s.yaml",
+        "detection/libreyolo_picodet_s.yaml",
+        "detection/libreyolo_ppyoloe_s.yaml",
+        "instance_segmentation/libreyolo26_n_seg.yaml",
+        "classification/multi_class_cls/libreyolo26_n_cls.yaml",
+        "semantic_segmentation/libreyolo_segformer_b0.yaml",
+    ],
+)
+def test_libreyolo_recipes_are_valid(recipe_path: str) -> None:
+    config = Configurator.convert(RECIPE_DIR / recipe_path)
+    assert config["backend"] == "libreyolo"
+    assert "model" in config
+    assert "data" in config
 
 
 def test_convert_recipe_applies_hyperparameters() -> None:
