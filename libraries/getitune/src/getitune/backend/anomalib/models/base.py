@@ -257,7 +257,7 @@ class AnomalibModel:
         if evaluator is None or getattr(evaluator, "val_metrics", None):
             return
         try:
-            from anomalib.metrics import AUROC, F1Score
+            from anomalib.metrics import AUROC
             from torch.nn import ModuleList
         except ImportError:
             logger.debug("Anomalib metrics unavailable; skipping default validation metric setup.")
@@ -265,12 +265,10 @@ class AnomalibModel:
         if self.task == "anomaly_detection":
             metrics = [
                 AUROC(fields=["pred_score", "gt_label"], prefix="image_", strict=False),
-                F1Score(fields=["pred_label", "gt_label"], prefix="image_", strict=False),
                 AUROC(fields=["anomaly_map", "gt_mask"], prefix="pixel_", strict=False),
-                F1Score(fields=["pred_mask", "gt_mask"], prefix="pixel_", strict=False),
             ]
         else:
-            metrics = [AUROC(fields=["pred_score", "gt_label"], prefix="image_")]
+            metrics = [AUROC(fields=["pred_score", "gt_label"], prefix="image_", strict=False)]
         try:
             evaluator.val_metrics = ModuleList(metrics)
         except (AttributeError, TypeError, ValueError):
@@ -279,7 +277,9 @@ class AnomalibModel:
     def _load_from_checkpoint(self, path: Path) -> object:
         model_cls = get_model_class(self.model_name)
         logger.info("Loading Anomalib checkpoint: %s", path)
-        return model_cls.load_from_checkpoint(str(path), map_location="cpu", weights_only=False)
+        module = model_cls.load_from_checkpoint(str(path), map_location="cpu", weights_only=False)
+        self._ensure_validation_metrics(module)
+        return module
 
     def load_checkpoint(self, weights_path: PathLike) -> None:
         """Load an Anomalib checkpoint.
@@ -327,11 +327,13 @@ class AnomalibModel:
             module = loaded.get("model")
             if module is not None and hasattr(module, "forward"):
                 logger.info("Loaded Anomalib torch artifact: %s", path)
+                self._ensure_validation_metrics(module)
                 self._module = module
                 return
 
         if hasattr(loaded, "forward"):
             logger.info("Loaded Anomalib module object: %s", path)
+            self._ensure_validation_metrics(loaded)
             self._module = loaded
             return
 

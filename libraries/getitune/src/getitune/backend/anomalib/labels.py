@@ -13,8 +13,8 @@ if TYPE_CHECKING:
 
 logger = logging.getLogger(__name__)
 
-NORMAL_LABEL_NAMES: frozenset[str] = frozenset({"normal", "good", "background"})
-ANOMALY_LABEL_NAMES: frozenset[str] = frozenset({"anomaly", "anomalous", "defect", "bad"})
+NORMAL_LABEL_NAMES: frozenset[str] = frozenset({"normal", "good", "background", "ok", "healthy"})
+ANOMALY_LABEL_NAMES: frozenset[str] = frozenset({"anomaly", "anomalous", "defect", "bad", "abnormal"})
 
 
 def resolve_normal_anomaly_indices(label_names: Sequence[str]) -> tuple[int, int]:

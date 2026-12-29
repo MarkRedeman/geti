@@ -115,6 +115,9 @@ class AnomalibClassification(AnomalyDetection):
         if all(key in outputs for key in anomalib_keys):
             score = float(np.asarray(outputs["pred_score"]).reshape(-1)[0])
             return score, self._outputs_are_normalized(four_outputs=True)
+        if "pred_score" in outputs:
+            score = float(np.asarray(outputs["pred_score"]).reshape(-1)[0])
+            return score, self._outputs_are_normalized(four_outputs=False)
 
         first_output_name = next(iter(self.outputs), None)
         if first_output_name is not None and first_output_name in outputs:
@@ -414,7 +417,13 @@ class AnomalibAnomalyDetection(AnomalyDetection):
                 map_normalized = self._calibrate(map_values, pixel_threshold, normalization_scale)
                 mask_binary = (map_normalized >= decision_threshold).astype(np.uint8)
         else:
-            raw_score, map_values = self._extract_single_output(outputs)
+            if "pred_score" in outputs:
+                raw_score = self._finite_first(outputs["pred_score"])
+                map_values = (
+                    self._spatial_array(outputs["anomaly_map"]) if "anomaly_map" in outputs else None
+                )
+            else:
+                raw_score, map_values = self._extract_single_output(outputs)
             if normalized:
                 p_anomaly = float(np.clip(raw_score, 0.0, 1.0))
                 map_normalized = None if map_values is None else np.clip(map_values, 0.0, 1.0)

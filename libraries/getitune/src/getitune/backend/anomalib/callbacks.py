@@ -47,13 +47,13 @@ class MetricsRecorder(Callback):
         else:
             self.records.append({"epoch": epoch, **metrics})
 
-    def on_validation_epoch_end(self, trainer: Trainer, pl_module: LightningModule) -> None:
-        """Record metrics after validation epochs."""
+    def on_validation_end(self, trainer: Trainer, pl_module: LightningModule) -> None:
+        """Record metrics after Anomalib's evaluator has logged validation metrics."""
         del pl_module
         self._record(trainer)
 
-    def on_train_epoch_end(self, trainer: Trainer, pl_module: LightningModule) -> None:
-        """Record metrics after training epochs."""
+    def on_train_end(self, trainer: Trainer, pl_module: LightningModule) -> None:
+        """Record the final trainer metrics when training finishes."""
         del pl_module
         self._record(trainer)
 

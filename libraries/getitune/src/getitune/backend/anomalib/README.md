@@ -58,8 +58,9 @@ Native anomaly detection uses the `ANOMALY_DETECTION` task and
   present. Returned metric keys are prefixed with `test/`.
 - `predict()` returns `Prediction` entities with a scalar anomaly probability
   in `scores`, label `0`/`1` in `label`, and a 2D binary mask in `masks`.
-- Training/validation uses image-level AUROC/F1 and pixel-level AUROC/F1 metrics
-  (pixel metrics are guarded when no ground-truth mask is available).
+- Training validation logs image-level and pixel-level AUROC metrics for threshold
+  calibration/early stopping; final `test()` evaluation reports image/pixel AUROC
+  and F1 metrics (pixel metrics are guarded when no ground-truth mask is available).
 - Exported models set `model_type="AnomalibAnomalyDetection"`,
   `task_type="anomaly_detection"`, and `model_info/anomalib_task="anomaly_detection"`.
 

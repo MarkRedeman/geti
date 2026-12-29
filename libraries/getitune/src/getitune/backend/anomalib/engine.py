@@ -97,6 +97,8 @@ class AnomalibEngine(Engine):
         self._train_args = dict(train_args or {})
         self._export_args = dict(export_args or {})
         self._last_train_checkpoint = self._load_last_train_checkpoint()
+        self._configured_checkpoint = Path(checkpoint) if checkpoint is not None else None
+        self._has_trained = False
         self._materialized_dataset: MaterializedDataset | None = None
 
         if checkpoint is not None:
@@ -173,9 +175,7 @@ class AnomalibEngine(Engine):
         if resolved_patience is not None and int(resolved_patience) > 0:
             from lightning.pytorch.callbacks import EarlyStopping
 
-            combined_callbacks.append(
-                EarlyStopping(monitor="image_F1Score", mode="max", patience=int(resolved_patience))
-            )
+            combined_callbacks.append(EarlyStopping(monitor="image_AUROC", mode="max", patience=int(resolved_patience)))
 
         resolved_precision = self._resolve_precision(precision, self._device)
         materialized = self._prepare_materialized_dataset()
@@ -205,6 +205,7 @@ class AnomalibEngine(Engine):
         )
 
         anomalib_engine.fit(module, datamodule=anomalib_datamodule)
+        self._has_trained = True
         best_checkpoint = self._resolve_best_checkpoint(anomalib_engine)
         self._record_last_train_checkpoint(best_checkpoint)
         metrics = self._collect_train_metrics(anomalib_engine, recorder)
@@ -334,20 +335,30 @@ class AnomalibEngine(Engine):
         for key, value in kwargs.items():
             logger.warning("Ignoring unsupported export argument '%s'=%r for AnomalibEngine.", key, value)
 
-        if checkpoint is not None:
-            self._model.load_checkpoint(checkpoint)
-        elif self._last_train_checkpoint is not None and self._last_train_checkpoint.exists():
-            self._model.load_checkpoint(self._last_train_checkpoint)
-        else:
+        resolved_checkpoint: PathLike | None = checkpoint
+        if resolved_checkpoint is None and self._has_trained:
+            if self._last_train_checkpoint is not None and self._last_train_checkpoint.exists():
+                resolved_checkpoint = self._last_train_checkpoint
+        elif resolved_checkpoint is None and self._configured_checkpoint is not None:
+            resolved_checkpoint = self._configured_checkpoint
+        if (
+            resolved_checkpoint is None
+            and self._last_train_checkpoint is not None
+            and self._last_train_checkpoint.exists()
+        ):
+            resolved_checkpoint = self._last_train_checkpoint
+        if resolved_checkpoint is None:
             canonical = self._work_dir / "best_checkpoint.pt"
             if canonical.exists():
-                self._model.load_checkpoint(canonical)
+                resolved_checkpoint = canonical
+        if resolved_checkpoint is not None:
+            self._model.load_checkpoint(resolved_checkpoint)
 
         logger.info(
             "Exporting Anomalib model: format=%s, precision=%s, checkpoint=%s",
             export_format.value,
             export_precision.value,
-            checkpoint or self._last_train_checkpoint or "current weights",
+            resolved_checkpoint or "current weights",
         )
         return self._model.export(
             output_dir=self._work_dir,
@@ -515,7 +526,57 @@ class AnomalibEngine(Engine):
             folder_kwargs["mask_dir"] = [
                 path.relative_to(materialized.root).as_posix() for path in materialized.mask_dirs
             ]
-        return Folder(**folder_kwargs)
+
+        val_mask_dir = (
+            materialized.ground_truth_val_bad.relative_to(materialized.root).as_posix()
+            if materialized.ground_truth_val_bad is not None
+            else None
+        )
+        test_mask_dir = (
+            materialized.ground_truth_test_bad.relative_to(materialized.root).as_posix()
+            if materialized.ground_truth_test_bad is not None
+            else None
+        )
+
+        class GetiAnomalibFolder(Folder):
+            """Folder datamodule that keeps validation and test splits separate."""
+
+            def _setup(self, _stage: str | None = None) -> None:
+                from anomalib.data.datasets.image.folder import FolderDataset
+
+                common = {"name": self.name, "root": self.root, "extensions": self.extensions}
+                self.train_data = FolderDataset(
+                    normal_dir=materialized.train_good.relative_to(materialized.root).as_posix(),
+                    abnormal_dir=None,
+                    normal_test_dir=None,
+                    mask_dir=None,
+                    split=None,
+                    **common,
+                )
+                self.val_data = FolderDataset(
+                    normal_dir=materialized.val_good.relative_to(materialized.root).as_posix(),
+                    abnormal_dir=materialized.val_bad.relative_to(materialized.root).as_posix(),
+                    normal_test_dir=None,
+                    mask_dir=val_mask_dir,
+                    split=None,
+                    **common,
+                )
+                self.test_data = FolderDataset(
+                    normal_dir=materialized.test_good.relative_to(materialized.root).as_posix(),
+                    abnormal_dir=materialized.test_bad.relative_to(materialized.root).as_posix(),
+                    normal_test_dir=None,
+                    mask_dir=test_mask_dir,
+                    split=None,
+                    **common,
+                )
+
+            def _create_test_split(self) -> None:
+                return
+
+            def _create_val_split(self) -> None:
+                return
+
+        return GetiAnomalibFolder(**folder_kwargs)
 
     # ── Anomalib training/export adapters ─────────────────────────────────
 
@@ -541,6 +602,23 @@ class AnomalibEngine(Engine):
         accelerator, devices = self._lightning_accelerator_and_devices()
         recorder = MetricsRecorder()
         combined_callbacks: list[Any] = [*callbacks, recorder]
+        try:
+            import anomalib.callbacks
+
+            anomalib_model_checkpoint = anomalib.callbacks.ModelCheckpoint
+        except (ImportError, AttributeError):
+            anomalib_model_checkpoint = None
+        if anomalib_model_checkpoint is not None:
+            combined_callbacks.append(
+                anomalib_model_checkpoint(
+                    dirpath=self._work_dir / "anomalib" / "weights" / "lightning",
+                    filename="best",
+                    monitor="image_AUROC",
+                    mode="max",
+                    save_top_k=1,
+                    auto_insert_metric_name=False,
+                )
+            )
         engine_kwargs: dict[str, Any] = {
             "default_root_dir": self._work_dir / "anomalib",
             "logger": False,
@@ -621,14 +699,13 @@ class AnomalibEngine(Engine):
         recorder: MetricsRecorder,
     ) -> dict[str, float]:
         raw: dict[str, object] = {}
-        if recorder.records:
+        trainer = getattr(anomalib_engine, "trainer", None)
+        callback_metrics = getattr(trainer, "callback_metrics", None)
+        if isinstance(callback_metrics, Mapping) and callback_metrics:
+            raw = {key: value for key, value in callback_metrics.items() if key != "epoch"}
+        elif recorder.records:
             last = recorder.records[-1]
             raw = {key: value for key, value in last.items() if key != "epoch"}
-        else:
-            trainer = getattr(anomalib_engine, "trainer", None)
-            callback_metrics = getattr(trainer, "callback_metrics", None)
-            if isinstance(callback_metrics, Mapping):
-                raw = dict(callback_metrics)
         return self._translate_anomalib_metrics(raw, split="val")
 
     def _write_metrics_csv(

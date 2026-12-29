@@ -47,7 +47,10 @@ class AnomalibAnomalyDetectionModel(AnomalibModel):
             model_kwargs=model_kwargs,
             extra_overrides=extra_overrides,
         )
-        resolve_normal_anomaly_indices(self.label_info.label_names)
+        normal_index, anomaly_index = resolve_normal_anomaly_indices(self.label_info.label_names)
+        if (normal_index, anomaly_index) != (0, 1):
+            msg = f"Anomaly detection requires labels ordered [normal, anomaly], got {self.label_info.label_names}."
+            raise ValueError(msg)
 
     @property
     def _export_parameters(self) -> TaskLevelExportParameters:

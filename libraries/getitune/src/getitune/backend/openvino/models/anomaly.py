@@ -25,7 +25,7 @@ if TYPE_CHECKING:
     from getitune.types import PathLike
 
 _ANOMALY_LABEL_TOKENS = ("anomal", "defect", "bad", "abnormal")
-_NORMAL_LABEL_TOKENS = ("normal", "good", "background")
+_NORMAL_LABEL_TOKENS = ("normal", "good", "background", "ok", "healthy")
 _ANOMALY_LABEL_INDEX = 1
 _NORMAL_LABEL_INDEX = 0
 _ANOMALY_SCORE_THRESHOLD = 0.5

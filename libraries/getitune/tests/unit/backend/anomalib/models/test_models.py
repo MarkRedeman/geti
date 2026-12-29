@@ -234,9 +234,12 @@ def test_load_checkpoint_uses_anomalib_load_from_checkpoint(
     checkpoint.write_bytes(b"fake")
 
     model = AnomalibClassificationModel("Padim", ["Normal", "Anomaly"])
+    metrics_calls: list[object] = []
+    monkeypatch.setattr(model, "_ensure_validation_metrics", lambda module: metrics_calls.append(module))
     model.load_checkpoint(checkpoint)
 
     assert calls == [{"path": str(checkpoint), "map_location": "cpu", "weights_only": False}]
+    assert len(metrics_calls) == 1
 
 
 def test_load_checkpoint_handles_torch_artifact(
@@ -287,6 +290,8 @@ def test_native_anomaly_wrapper_rejects_non_two_labels() -> None:
         AnomalibAnomalyDetectionModel("Padim", ["Normal", "Anomaly", "Other"])
     with pytest.raises(ValueError, match="exactly two labels"):
         AnomalibAnomalyDetectionModel("Padim", ["Normal"])
+    with pytest.raises(ValueError, match=r"ordered \[normal, anomaly\]"):
+        AnomalibAnomalyDetectionModel("Padim", ["Anomaly", "Normal"])
 
 
 def test_native_anomaly_exporter_metadata_uses_anomaly_task() -> None:
@@ -325,7 +330,6 @@ def test_ensure_validation_metrics_native_adds_image_and_pixel_metrics(
     anomalib_module = ModuleType("anomalib")
     metrics_module = ModuleType("anomalib.metrics")
     metrics_module.__dict__["AUROC"] = FakeMetric
-    metrics_module.__dict__["F1Score"] = FakeMetric
     anomalib_module.__dict__["metrics"] = metrics_module
     monkeypatch.setitem(sys.modules, "anomalib", anomalib_module)
     monkeypatch.setitem(sys.modules, "anomalib.metrics", metrics_module)
@@ -334,13 +338,11 @@ def test_ensure_validation_metrics_native_adds_image_and_pixel_metrics(
     evaluator = SimpleNamespace(val_metrics=None)
     model._ensure_validation_metrics(SimpleNamespace(evaluator=evaluator))
 
-    assert len(evaluator.val_metrics) == 4
+    assert len(evaluator.val_metrics) == 2
     prefixes = {entry.get("prefix") for entry in created}
     assert prefixes == {"image_", "pixel_"}
     assert any(entry.get("fields") == ["pred_score", "gt_label"] for entry in created)
-    assert any(entry.get("fields") == ["pred_label", "gt_label"] for entry in created)
     assert any(entry.get("fields") == ["anomaly_map", "gt_mask"] for entry in created)
-    assert any(entry.get("fields") == ["pred_mask", "gt_mask"] for entry in created)
 
 
 def test_ensure_validation_metrics_leaves_existing_metrics_untouched() -> None:
@@ -353,3 +355,4 @@ def test_ensure_validation_metrics_leaves_existing_metrics_untouched() -> None:
     classification_model = AnomalibClassificationModel("Padim", ["Normal", "Anomaly"])
     evaluator_no_metrics = SimpleNamespace(val_metrics=None)
     classification_model._ensure_validation_metrics(SimpleNamespace(evaluator=evaluator_no_metrics))
+    assert len(evaluator_no_metrics.val_metrics) == 1

@@ -71,6 +71,8 @@ def test_resolve_normal_anomaly_indices_by_names_and_fallback(
     assert resolve_normal_anomaly_indices(["Anomaly", "Normal"]) == (1, 0)
     assert resolve_normal_anomaly_indices(["good", "defect"]) == (0, 1)
     assert resolve_normal_anomaly_indices(["background", "bad"]) == (0, 1)
+    assert resolve_normal_anomaly_indices(["healthy", "abnormal"]) == (0, 1)
+    assert resolve_normal_anomaly_indices(["abnormal", "ok"]) == (1, 0)
 
     with caplog.at_level(logging.WARNING):
         assert resolve_normal_anomaly_indices(["cat", "dog"]) == (0, 1)
