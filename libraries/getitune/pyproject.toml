@@ -116,6 +116,9 @@ ultralytics = [
     # Imported by ultralytics.trackers, which otherwise pip-installs it at import time.
     "lap>=0.5.12",
 ]
+libreyolo = [
+    "libreyolo[onnx]>=1.10.0,<2",
+]
 
 docs = [
     "furo",
