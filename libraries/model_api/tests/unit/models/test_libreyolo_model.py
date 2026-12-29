@@ -17,13 +17,14 @@ from model_api.models.libreyolo import (
     DetectionCandidates,
     LibreYOLOClassification,
     LibreYOLODetection,
+    LibreYOLOInstanceSegmentation,
     LibreYOLOSemanticSegmentation,
     _decode_libreyolo26_detection,
     _decode_yolo_style_detection,
     _top_class_candidates,
 )
 from model_api.models.model import Model
-from model_api.models.result import DetectionResult
+from model_api.models.result import DetectionResult, InstanceSegmentationResult
 
 
 class _FakeAdapter:
@@ -161,5 +162,39 @@ def test_detection_wrapper_rejects_unknown_family():
 def test_wrappers_registered():
     assert Model.get_model_class("LibreYOLODetection") is LibreYOLODetection
     assert Model.get_model_class("LibreYOLOClassification") is LibreYOLOClassification
+    assert Model.get_model_class("LibreYOLOInstanceSegmentation") is LibreYOLOInstanceSegmentation
     assert Model.get_model_class("LibreYOLOSemanticSegmentation") is LibreYOLOSemanticSegmentation
     assert isinstance(_FakeAdapter(), InferenceAdapter) is False
+
+
+def test_instance_segmentation_wrapper_postprocess():
+    model = object.__new__(LibreYOLOInstanceSegmentation)
+    model.inference_adapter = _FakeAdapter({"libreyolo_family": "libreyolo26", "libreyolo_size": "n"})
+    model.w = 64
+    model.h = 64
+    model.params = SimpleNamespace(
+        confidence_threshold=0.0,
+        nms_execute=True,
+        agnostic_nms=False,
+        iou_threshold=0.5,
+        nms_max_predictions=10,
+        resize_type="fit_to_window_letterbox",
+        labels=["cat", "dog"],
+    )
+    outputs = {
+        "boxes": np.array([[[10.0, 10.0, 30.0, 30.0], [40.0, 40.0, 60.0, 60.0]]], dtype=np.float32),
+        "scores": np.array([[[0.9, 0.0], [0.0, 0.8]]], dtype=np.float32),
+        "mask_coefficients": np.array([[[1.0, 0.0], [0.0, 1.0]]], dtype=np.float32),
+        "prototypes": np.array([[[[1.0] * 16] * 16, [[0.0] * 16] * 16]], dtype=np.float32),
+        "quality": np.ones((1, 2, 1), dtype=np.float32),
+    }
+    meta = {"original_shape": (64, 64, 3), "resized_shape": (64, 64, 3)}
+    result = model.postprocess(outputs, meta)
+    assert isinstance(result, InstanceSegmentationResult)
+    # Model API instance segmentation labels are 1-based (getitune subtracts one).
+    assert result.labels.tolist() == [1, 2]
+    assert result.label_names == ["cat", "dog"]
+    assert result.masks.shape == (2, 64, 64)
+    assert result.masks[0].sum() > 0
+    assert result.masks[1].sum() == 0
+    np.testing.assert_allclose(result.bboxes, [[10, 10, 30, 30], [40, 40, 60, 60]], atol=1e-4)

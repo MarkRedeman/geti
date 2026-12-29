@@ -13,6 +13,7 @@ from .keypoint_detection import KeypointDetectionModel, TopDownKeypointDetection
 from .libreyolo import (
     LibreYOLOClassification,
     LibreYOLODetection,
+    LibreYOLOInstanceSegmentation,
     LibreYOLOSemanticSegmentation,
 )
 from .model import Model
@@ -84,6 +85,7 @@ __all__ = [
     "KeypointDetectionModel",
     "LibreYOLOClassification",
     "LibreYOLODetection",
+    "LibreYOLOInstanceSegmentation",
     "LibreYOLOSemanticSegmentation",
     "Label",
     "MaskRCNNModel",

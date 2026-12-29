@@ -87,6 +87,7 @@ class Model:
             "DETRInstSeg",
             "LibreYOLOClassification",
             "LibreYOLODetection",
+            "LibreYOLOInstanceSegmentation",
             "LibreYOLOSemanticSegmentation",
             "MaskRCNN",
             "SSD",
