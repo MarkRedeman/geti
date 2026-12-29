@@ -182,7 +182,7 @@ class TransformsUpdater:
 
         tiling = config["data"].get("tile_config", {}).get("enable_tiler", False)
         train_subset = config["data"]["train_subset"]
-        is_ultralytics = config.get("backend") == "ultralytics"
+        is_ultralytics = config.get("backend") in ("ultralytics", "libreyolo")
 
         for aug_name, aug_value in augmentation_params.items():
             if tiling and aug_name in cls.TILING_INCOMPATIBLE_AUGMENTATIONS and aug_value.get("enable", True):
@@ -698,6 +698,8 @@ class GetiConfigConverter:
         backend = GetiConfigConverter._get_recipe_backend(recipe_path)
         if backend == "ultralytics":
             return GetiConfigConverter._convert_ultralytics(recipe_path, config, hyper_parameters)
+        if backend == "libreyolo":
+            return GetiConfigConverter._convert_libreyolo(recipe_path, config, hyper_parameters)
         if backend == "huggingface":
             return GetiConfigConverter._convert_huggingface(recipe_path, config, hyper_parameters)
 
@@ -721,6 +723,16 @@ class GetiConfigConverter:
         # Apply the standard augmentation / tiling updates to the data section.
         # This is the same TransformsUpdater path that Lightning recipes use,
         # so all augmentations are supported identically across backends.
+        if hyper_parameters:
+            GetiConfigConverter._update_data_transforms(config_dict, hyper_parameters)
+        GetiConfigConverter._apply_intensity_mapping_from_task_params(config_dict, config)
+        return config_dict
+
+    @staticmethod
+    def _convert_libreyolo(recipe_path: Path, config: dict, hyper_parameters: dict) -> dict:
+        from getitune.backend.libreyolo.tools.configurator import Configurator as LibreYOLOConfigurator
+
+        config_dict = LibreYOLOConfigurator.convert(recipe_path, hyper_parameters)
         if hyper_parameters:
             GetiConfigConverter._update_data_transforms(config_dict, hyper_parameters)
         GetiConfigConverter._apply_intensity_mapping_from_task_params(config_dict, config)
