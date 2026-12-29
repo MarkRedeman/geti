@@ -25,6 +25,7 @@ from lightning.pytorch.loggers import CSVLogger, TensorBoardLogger
 from lightning.pytorch.plugins.precision import MixedPrecision
 from lightning.pytorch.utilities.rank_zero import rank_zero_info
 
+from getitune.backend.lightning.accelerators.xpu import register_xpu_accelerator
 from getitune.backend.lightning.callbacks.adaptive_train_scheduling import AdaptiveTrainScheduling
 from getitune.backend.lightning.callbacks.aug_scheduler import AugmentationSchedulerCallback
 from getitune.backend.lightning.callbacks.epoch_summary import EpochSummary
@@ -33,6 +34,7 @@ from getitune.backend.lightning.callbacks.gpu_mem_monitor import GPUMemMonitor
 from getitune.backend.lightning.callbacks.iteration_timer import IterationTimer
 from getitune.backend.lightning.callbacks.lr_monitor import SimpleLearningRateMonitor
 from getitune.backend.lightning.models.base import LightningModel
+from getitune.backend.lightning.strategies.xpu_single import register_xpu_strategy
 from getitune.backend.lightning.tools import adapt_batch_size
 from getitune.backend.lightning.utils.cache import TrainerArgumentsCache
 from getitune.config.device import DeviceConfig
@@ -960,6 +962,9 @@ class LightningEngine(Engine):
             xpu_available = is_xpu_available()
             xpu_used = xpu_available and self._device.accelerator == DeviceType.xpu
             rank_zero_info(f"XPU available: {xpu_available}, used: {xpu_used}")
+            if xpu_used:
+                register_xpu_accelerator()
+                register_xpu_strategy()
             self._trainer = Trainer(logger=logger, **kwargs)
             self._cache.is_trainer_args_identical = True
             self._trainer.task = self.task

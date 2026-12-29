@@ -30,6 +30,7 @@ def backend_engines() -> dict[str, type[Engine]]:
     Ultralytics is an optional backend, so its engine is only registered when
     the package is importable. The lite dict is rebuilt once per process.
     """
+    from getitune.backend.anomalib.engine import AnomalibEngine
     from getitune.backend.huggingface.engine import HFEngine
     from getitune.backend.lightning.engine import LightningEngine
     from getitune.backend.openvino.engine import OVEngine
@@ -38,6 +39,7 @@ def backend_engines() -> dict[str, type[Engine]]:
         "lightning": LightningEngine,
         "openvino": OVEngine,
         "huggingface": HFEngine,
+        "anomalib": AnomalibEngine,
     }
     try:
         from getitune.backend.ultralytics.engine import UltralyticsEngine

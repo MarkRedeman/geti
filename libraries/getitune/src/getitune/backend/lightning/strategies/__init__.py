@@ -3,6 +3,6 @@
 
 """Lightning strategy for single XPU device."""
 
-from .xpu_single import SingleXPUStrategy
+from .xpu_single import SingleXPUStrategy, register_xpu_strategy
 
-__all__ = ["SingleXPUStrategy"]
+__all__ = ["SingleXPUStrategy", "register_xpu_strategy"]

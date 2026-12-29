@@ -70,9 +70,20 @@ class XPUAccelerator(Accelerator):
         """Clean up any state created by the accelerator."""
 
 
-AcceleratorRegistry.register(
-    XPUAccelerator.accelerator_name,
-    XPUAccelerator,
-    override=True,
-    description="Accelerator supports XPU devices",
-)
+def register_xpu_accelerator() -> None:
+    """Register the getitune XPU accelerator with Lightning when needed.
+
+    Registration is intentionally lazy: importing getitune modules (for example
+    the Lightning model/exporter helpers) must not claim the ``xpu`` accelerator
+    name globally, because other libraries (Anomalib) also register an ``xpu``
+    accelerator without ``override=True`` and would fail on import.
+    """
+    AcceleratorRegistry.register(
+        XPUAccelerator.accelerator_name,
+        XPUAccelerator,
+        override=True,
+        description="Accelerator supports XPU devices",
+    )
+
+
+__all__ = ["XPUAccelerator", "register_xpu_accelerator"]

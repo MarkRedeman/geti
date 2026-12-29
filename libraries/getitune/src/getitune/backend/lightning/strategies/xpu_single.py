@@ -44,9 +44,18 @@ class SingleXPUStrategy(SingleDeviceStrategy):
         )
 
 
-StrategyRegistry.register(
-    SingleXPUStrategy.strategy_name,
-    SingleXPUStrategy,
-    override=True,
-    description="Strategy that enables training on single XPU",
-)
+def register_xpu_strategy() -> None:
+    """Register the getitune single-XPU strategy with Lightning when needed.
+
+    Registration is lazy so importing Lightning helpers does not claim the
+    ``xpu_single`` strategy name before other frameworks (Anomalib) register it.
+    """
+    StrategyRegistry.register(
+        SingleXPUStrategy.strategy_name,
+        SingleXPUStrategy,
+        override=True,
+        description="Strategy that enables training on single XPU",
+    )
+
+
+__all__ = ["SingleXPUStrategy", "register_xpu_strategy"]

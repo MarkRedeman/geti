@@ -1,0 +1,95 @@
+# Anomalib Backend
+
+This backend integrates [Anomalib](https://github.com/open-edge-platform/anomalib)
+(Apache-2.0, © Intel Corporation) as a Geti getitune backend.
+
+## Option A: Anomalib as binary classification
+
+Anomalib models produce an anomaly score, not class logits. This backend exposes
+them through Geti's existing multi-class classification flow by requiring a
+two-label **Normal / Anomaly** contract:
+
+- Label names are matched case-insensitively (`normal`, `good`, `background`
+  for Normal; `anomaly`, `anomalous`, `defect`, `bad` for Anomaly). If the
+  mapping is ambiguous, label index `0` is treated as Normal and index `1` as
+  Anomaly with a warning.
+- The anomaly score is converted to a two-class probability vector with the
+  calibrated threshold and normalization scale:
+  `p_anomaly = clip((score - (threshold - scale / 2)) / scale, 0, 1)`.
+- One-class / fit-only models (`Padim`, `Patchcore`) use **normal training
+  images only**; anomalous training images are ignored with a warning.
+  Gradient-trained models also train on normal images (Anomalib's unsupervised
+  algorithms); anomalous training images are written to `train/bad` when
+  present but are not used by the Folder training split.
+- Validation and test splits must each contain both normal and anomalous images.
+- Option A is image-level only: anomaly maps/masks and pixel-level metrics are
+  not exposed at the Geti task level (Anomalib still computes them internally
+  and embeds pixel thresholds in export metadata for a future native anomaly
+  task).
+
+## Dataset materialization
+
+Geti classification datasets store images as tensors in Datumaro/getidata. At
+train/test time the engine materializes them (without Geti augmentations) into
+`<work_dir>/anomalib-dataset`:
+
+```
+train/good/
+train/bad/      # only for non-fit models when anomalous train images exist
+val/good/  val/bad/
+test/good/ test/bad/
+```
+
+## Supported models
+
+Model names are matched case-insensitively and ignore underscores/hyphens
+(`EfficientAd` / `efficient_ad`).
+
+| Model              | Learning type | Fit-only (one pass) | Notes        |
+| ------------------ | ------------- | ------------------- | ------------ |
+| `Padim`            | one-class     | yes                 | Tier 1       |
+| `Patchcore`        | one-class     | yes                 | Tier 1       |
+| `EfficientAd`      | train         | no                  | Tier 1       |
+| `Draem`            | train         | no                  |              |
+| `ReverseDistillation` | train      | no                  |              |
+| `Fastflow`         | train         | no                  |              |
+| `Cfa`              | train         | no                  |              |
+| `Cflow`            | train         | no                  |              |
+| `Csflow`           | train         | no                  |              |
+| `Dfkde`            | train         | no                  |              |
+| `Dfm`              | train         | no                  |              |
+| `Dsr`              | train         | no                  |              |
+| `Ganomaly`         | train         | no                  |              |
+| `Stfpm`            | train         | no                  |              |
+| `Uflow`            | train         | no                  |              |
+| `SuperADD`         | train         | no                  |              |
+| `Supersimplenet`   | train         | no                  |              |
+| `Rad`              | train         | no                  |              |
+| `Glass`            | train         | no                  |              |
+| `Dinomaly`         | train         | no                  |              |
+
+VLM/CLIP/foundation models (`WinClip`, `AnomalyDINO`, `AnomalyVFM`, `VlmAd`,
+`FoundAD`, `GRDNet`) are blocked with an actionable error in this release.
+
+## Export metadata contract
+
+The exporter exports ONNX/OpenVINO IR through Anomalib, then embeds standard
+Geti `TaskLevelExportParameters` metadata plus:
+
+| Key                                    | Meaning                                             |
+| -------------------------------------- | --------------------------------------------------- |
+| `model_info/anomalib_model_name`       | Configured Anomalib model name                      |
+| `model_info/anomalib_learning_type`    | `one_class` or `train`                              |
+| `model_info/anomalib_image_threshold`  | Raw image-level anomaly threshold                   |
+| `model_info/anomalib_pixel_threshold`  | Raw pixel-level anomaly threshold                   |
+| `model_info/anomalib_normalization_scale` | Image min-max scale used for normalization       |
+| `model_info/anomalib_task`             | Always `classification`                             |
+| `model_info/anomalib_outputs_normalized` | `True` when exported scores are already post-processed (`pred_score` normalized); single-output raw exports are `False` |
+
+Task-level export parameters use `model_type="AnomalibClassification"`,
+`task_type="classification"`, `multilabel=False`, `nms_execute=False`,
+`optimization_config={}`, and `confidence_threshold` from export args (default
+`0.5`). Preprocessing defaults to `DataInputParams(input_size=(imgsz, imgsz),
+mean=(0, 0, 0), std=(1, 1, 1), intensity_config=IntensityConfig(mode="scale_to_unit",
+storage_dtype="uint8"))`, `resize_mode="standard"`, `pad_value=0`, and
+`swap_rgb=False`. No sidecar `metadata.yaml` is written.

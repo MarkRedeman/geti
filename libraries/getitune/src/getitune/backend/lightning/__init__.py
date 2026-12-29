@@ -4,8 +4,10 @@
 """Lightning backend."""
 
 from . import accelerators, strategies
+from .accelerators.xpu import register_xpu_accelerator
 
 __all__ = [
     "accelerators",
+    "register_xpu_accelerator",
     "strategies",
 ]

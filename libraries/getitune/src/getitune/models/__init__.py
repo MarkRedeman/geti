@@ -3,6 +3,10 @@
 
 """Reimport models from differnt backends for user frendly imports."""
 
+from getitune.backend.anomalib.models import (
+    AnomalibClassificationModel,
+    AnomalibModel,
+)
 from getitune.backend.huggingface.models import (
     HFDetectionModel,
     HFDinov3MulticlassClsModel,
@@ -71,6 +75,8 @@ __all__ = [
     "RTDETR",
     "SSD",
     "YOLOX",
+    "AnomalibClassificationModel",
+    "AnomalibModel",
     "DEIMDFine",
     "DFine",
     "DinoV2Seg",
