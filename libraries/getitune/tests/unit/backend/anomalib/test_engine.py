@@ -162,7 +162,7 @@ def test_create_anomalib_engine_uses_xpu_strategy_and_precision_plugin(
     assert kwargs["precision"] is None
     plugin = kwargs["plugins"][0]
     assert plugin.device == "xpu"
-    assert plugin.precision == "16-mixed"
+    assert plugin.precision == "bf16-mixed"
 
 
 def test_resolve_batch_size_clamps_efficient_ad(

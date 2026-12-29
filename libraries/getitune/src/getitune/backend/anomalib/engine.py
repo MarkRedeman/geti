@@ -564,8 +564,10 @@ class AnomalibEngine(Engine):
             if precision in ("16-mixed", "bf16-mixed"):
                 from lightning.pytorch.plugins.precision import MixedPrecision
 
+                # BF16 avoids the GradScaler path, which fails for fit-only Anomalib
+                # models that do not run a backward pass (e.g. PaDiM/PatchCore).
                 engine_kwargs["precision"] = None
-                engine_kwargs["plugins"] = [MixedPrecision(precision=cast("Any", precision), device="xpu")]
+                engine_kwargs["plugins"] = [MixedPrecision(precision="bf16-mixed", device="xpu")]
         return AnomalibEngineClass(**engine_kwargs), recorder
 
     @staticmethod

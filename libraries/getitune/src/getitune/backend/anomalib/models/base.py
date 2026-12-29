@@ -204,18 +204,22 @@ class AnomalibModel:
     def _build_module(self) -> object:
         """Instantiate the configured Anomalib model class."""
         model_cls = get_model_class(self.model_name)
-        from anomalib.pre_processing import PreProcessor
-        from torchvision.transforms.v2 import Compose, Normalize, Resize
-
         kwargs = copy.deepcopy(self.model_kwargs)
-        preprocessor = PreProcessor(
-            transform=Compose(
-                [
-                    Resize((self.imgsz, self.imgsz)),
-                    Normalize(mean=[0.485, 0.456, 0.406], std=[0.229, 0.224, 0.225]),
-                ]
-            ),
-        )
+        configure_pre_processor = getattr(model_cls, "configure_pre_processor", None)
+        if callable(configure_pre_processor):
+            preprocessor = configure_pre_processor((self.imgsz, self.imgsz))
+        else:
+            from anomalib.pre_processing import PreProcessor
+            from torchvision.transforms.v2 import Compose, Normalize, Resize
+
+            preprocessor = PreProcessor(
+                transform=Compose(
+                    [
+                        Resize((self.imgsz, self.imgsz)),
+                        Normalize(mean=[0.485, 0.456, 0.406], std=[0.229, 0.224, 0.225]),
+                    ]
+                ),
+            )
 
         parameters = inspect.signature(model_cls).parameters
         accepts_kwargs = any(param.kind == inspect.Parameter.VAR_KEYWORD for param in parameters.values())

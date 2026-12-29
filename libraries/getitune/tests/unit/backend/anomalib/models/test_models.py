@@ -130,6 +130,32 @@ def test_wrapper_exposes_capability_and_export_metadata() -> None:
     assert model._export_parameters.confidence_threshold == 0.7
 
 
+def test_build_module_uses_model_configure_pre_processor(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    preprocessor_sizes: list[tuple[int, int]] = []
+
+    class FakeModel:
+        def __init__(self, **kwargs: object) -> None:
+            self.kwargs = kwargs
+
+        @classmethod
+        def configure_pre_processor(cls, image_size: tuple[int, int]) -> object:
+            preprocessor_sizes.append(image_size)
+            return "model-preprocessor"
+
+    monkeypatch.setattr(
+        "getitune.backend.anomalib.models.base.get_model_class",
+        lambda _model_name: FakeModel,
+    )
+    model = AnomalibClassificationModel("EfficientAd", ["Normal", "Anomaly"], imgsz=64)
+
+    module = model.module
+
+    assert preprocessor_sizes == [(64, 64)]
+    assert module.kwargs["pre_processor"] == "model-preprocessor"
+
+
 def test_wrapper_normal_and_anomaly_indices() -> None:
     model = AnomalibClassificationModel("Padim", ["Anomaly", "Normal"])
     assert model.normal_index == 1
