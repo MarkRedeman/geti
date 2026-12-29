@@ -508,6 +508,8 @@ def test_convert_prediction_anomaly_strict_unknown_label() -> None:
 def test_get_confidence_scores_anomaly() -> None:
     assert get_confidence_scores(prediction=AnomalyResult(pred_score=0.75)) == [0.75]
     assert get_confidence_scores(prediction=AnomalyResult(pred_score=None)) == []
+    assert get_confidence_scores(prediction=AnomalyResult(pred_score=0.9, pred_label="Anomaly")) == pytest.approx([0.9])
+    assert get_confidence_scores(prediction=AnomalyResult(pred_score=0.1, pred_label="Normal")) == pytest.approx([0.9])
 
 
 def test_convert_prediction_segmentation_uses_mask_crops_at_their_offset() -> None:

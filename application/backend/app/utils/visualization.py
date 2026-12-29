@@ -198,14 +198,15 @@ def _to_2d_uint8_anomaly_map(anomaly_map: np.ndarray | None) -> np.ndarray | Non
     """Reduce an anomaly map to a 2D uint8 array."""
     if anomaly_map is None:
         return None
-    map_array = np.asarray(anomaly_map)
-    while map_array.ndim > 2:
+    map_array = np.squeeze(np.asarray(anomaly_map))
+    if map_array.ndim > 2:
         map_array = map_array[0]
     if map_array.ndim != 2 or map_array.size == 0:
         return None
 
+    is_float_map = np.issubdtype(map_array.dtype, np.floating)
     map_float = np.nan_to_num(map_array.astype(np.float32), nan=0.0, posinf=255.0, neginf=0.0)
-    if float(map_float.max()) <= 1.0:
+    if is_float_map and float(map_float.max()) <= 1.0:
         map_float = map_float * 255.0
     return np.clip(map_float, 0.0, 255.0).astype(np.uint8)
 

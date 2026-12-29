@@ -399,10 +399,9 @@ class TestDatasetServiceUnit:
     def test_validate_annotations_anomaly_valid_full_image_and_polygons(
         self, fxt_anomaly_project, fxt_anomaly_labels
     ) -> None:
-        normal_ref = LabelReference(id=fxt_anomaly_labels[0].id)
         anomaly_ref = LabelReference(id=fxt_anomaly_labels[1].id)
         annotations = [
-            DatasetItemAnnotation(labels=[normal_ref], shape=FullImage()),
+            DatasetItemAnnotation(labels=[anomaly_ref], shape=FullImage()),
             DatasetItemAnnotation(
                 labels=[anomaly_ref],
                 shape=Polygon(points=[Point(x=0, y=0), Point(x=10, y=0), Point(x=10, y=10)]),
@@ -421,14 +420,37 @@ class TestDatasetServiceUnit:
             media_height=100,
         )
 
-    def test_validate_annotations_anomaly_empty_allowed(self, fxt_anomaly_project, fxt_anomaly_labels) -> None:
-        DatasetService.validate_annotations(
-            annotations=[],
-            task=fxt_anomaly_project.task,
-            labels=fxt_anomaly_labels,
-            media_width=100,
-            media_height=100,
-        )
+    def test_validate_annotations_anomaly_rejects_normal_full_image_with_polygons(
+        self, fxt_anomaly_project, fxt_anomaly_labels
+    ) -> None:
+        normal_ref = LabelReference(id=fxt_anomaly_labels[0].id)
+        anomaly_ref = LabelReference(id=fxt_anomaly_labels[1].id)
+        annotations = [
+            DatasetItemAnnotation(labels=[normal_ref], shape=FullImage()),
+            DatasetItemAnnotation(
+                labels=[anomaly_ref],
+                shape=Polygon(points=[Point(x=0, y=0), Point(x=10, y=0), Point(x=10, y=10)]),
+            ),
+        ]
+
+        with pytest.raises(AnnotationValidationError, match="normal full_image annotations"):
+            DatasetService.validate_annotations(
+                annotations=annotations,
+                task=fxt_anomaly_project.task,
+                labels=fxt_anomaly_labels,
+                media_width=100,
+                media_height=100,
+            )
+
+    def test_validate_annotations_anomaly_rejects_empty(self, fxt_anomaly_project, fxt_anomaly_labels) -> None:
+        with pytest.raises(AnnotationValidationError, match="requires at least one"):
+            DatasetService.validate_annotations(
+                annotations=[],
+                task=fxt_anomaly_project.task,
+                labels=fxt_anomaly_labels,
+                media_width=100,
+                media_height=100,
+            )
 
     def test_validate_annotations_anomaly_rejects_rectangle(self, fxt_anomaly_project, fxt_anomaly_labels) -> None:
         annotations = [

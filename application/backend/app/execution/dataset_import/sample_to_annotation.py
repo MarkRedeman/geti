@@ -192,7 +192,8 @@ class DatumaroSampleToGetiAnnotationConverter:
             return None
         label_ref = label_refs[0]
         annotations = [DatasetItemAnnotation(shape=FullImage(), labels=[label_ref])]
-        if int(label) == ANOMALY_ANOMALY_LABEL_INDEX and polygons is not None:
+        is_anomaly_label = self._project_labels.get_index(label_ref.id) == ANOMALY_ANOMALY_LABEL_INDEX
+        if is_anomaly_label and polygons is not None:
             for polygon in polygons:
                 if len(polygon) == 0:
                     continue

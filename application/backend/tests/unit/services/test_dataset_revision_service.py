@@ -1,12 +1,17 @@
 # Copyright (C) 2026 Intel Corporation
 # SPDX-License-Identifier: Apache-2.0
+import json
 from pathlib import Path
+from types import SimpleNamespace
 from typing import Any
 from unittest.mock import MagicMock
-from uuid import uuid4
+from uuid import uuid4, uuid5
 
+import polars as pl
 import pytest
 
+from app.models import Label, Task, TaskType
+from app.models.shape import FullImage, Polygon
 from app.services import DatasetRevisionService
 
 
@@ -89,3 +94,61 @@ class TestParseRevisionItemPath:
             fxt_service._parse_revision_item_from_df_row_dict(
                 project_id=project_id, dataset_revision_id=revision_id, df_revision_item=_row("image.jpg")
             )
+
+
+class TestGetRevisionAnnotations:
+    @staticmethod
+    def _revision(
+        tmp_path: Path,
+        project_id,
+        revision_id,
+        item_id: str,
+        label: int,
+        polygons: list | None,
+    ) -> None:
+        revision_dir = tmp_path / "projects" / str(project_id) / "dataset_revisions" / str(revision_id)
+        revision_dir.mkdir(parents=True)
+        metadata = {"schema": {"categories": {"label": {"labels": ["Normal", "Anomaly"]}}}}
+        (revision_dir / "metadata.json").write_text(json.dumps(metadata), encoding="utf-8")
+        pl.DataFrame(
+            {
+                "id": [item_id],
+                "image": ["image.png"],
+                "label": [label],
+                "polygons": [polygons],
+            }
+        ).write_parquet(revision_dir / "data.parquet")
+
+    @pytest.mark.parametrize(
+        "label,polygons,expected_shapes",
+        [
+            (0, None, [FullImage]),
+            (1, None, [FullImage]),
+            (1, [[(1.0, 2.0), (3.0, 2.0), (3.0, 4.0)]], [FullImage, Polygon]),
+        ],
+    )
+    def test_anomaly_revision_returns_full_image_and_polygons(
+        self,
+        fxt_service: DatasetRevisionService,
+        tmp_path: Path,
+        label: int,
+        polygons: list | None,
+        expected_shapes: list[type],
+    ) -> None:
+        project_id, revision_id, item_id = uuid4(), uuid4(), str(uuid4())
+        self._revision(tmp_path, project_id, revision_id, item_id, label, polygons)
+        task = Task(
+            task_type=TaskType.ANOMALY_DETECTION,
+            labels=[
+                Label(id=uuid4(), name="Normal", color="#25A18E"),
+                Label(id=uuid4(), name="Anomaly", color="#E96115"),
+            ],
+        )
+        project = SimpleNamespace(id=project_id, task=task)
+
+        labels, annotations = fxt_service.get_revision_annotations(project, revision_id, item_id)
+
+        assert [type(annotation.shape) for annotation in annotations] == expected_shapes
+        assert annotations[0].labels[0].id == uuid5(revision_id, "Anomaly" if label else "Normal")
+        assert labels[0].color == ("#E96115" if label else "#25A18E")
+        assert all(annotation.labels[0].id == annotations[0].labels[0].id for annotation in annotations)

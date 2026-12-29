@@ -92,6 +92,7 @@ class TestJobEndpoints:
 
         mock_manifest = Mock()
         mock_manifest.name = "ViT Tiny"
+        mock_manifest.task = TaskType.CLASSIFICATION
 
         with patch("app.api.routers.jobs.ModelManifestService.get_model_manifest_by_id", return_value=mock_manifest):
             job_request = JobRequestAdapter.validate_python(
@@ -140,6 +141,7 @@ class TestJobEndpoints:
 
         mock_manifest = Mock()
         mock_manifest.name = "ViT Tiny"
+        mock_manifest.task = TaskType.CLASSIFICATION
 
         with patch("app.api.routers.jobs.ModelManifestService.get_model_manifest_by_id", return_value=mock_manifest):
             response = fxt_client.post(
@@ -183,6 +185,7 @@ class TestJobEndpoints:
 
         mock_manifest = Mock()
         mock_manifest.name = "ViT Tiny"
+        mock_manifest.task = TaskType.CLASSIFICATION
 
         with patch("app.api.routers.jobs.ModelManifestService.get_model_manifest_by_id", return_value=mock_manifest):
             response = fxt_client.post(
@@ -235,6 +238,7 @@ class TestJobEndpoints:
         model_id = uuid4()
         mock_manifest = Mock()
         mock_manifest.name = "ViT Tiny"
+        mock_manifest.task = TaskType.CLASSIFICATION
         job_request = JobRequestAdapter.validate_python(
             {
                 "project_id": project.id,
@@ -281,6 +285,7 @@ class TestJobEndpoints:
         model_id = uuid4()
         mock_manifest = Mock()
         mock_manifest.name = "ViT Tiny"
+        mock_manifest.task = TaskType.CLASSIFICATION
         job_request = JobRequestAdapter.validate_python(
             {
                 "project_id": project.id,

@@ -33,6 +33,7 @@ from app.models import (
     ExportDatasetJobParams,
     QuantizationJob,
     QuantizationJobParams,
+    TaskType,
     TrainingJob,
     TrainingJobParams,
 )
@@ -44,6 +45,7 @@ from app.models.jobs import (
     PrepareDatasetForImportJob,
     PrepareDatasetForImportJobParams,
 )
+from app.models.task import validate_anomaly_label_names
 from app.services import DatasetViewService, ProjectService, SystemService
 from app.services.model_manifest_service import ModelManifestService
 
@@ -63,7 +65,15 @@ def _build_training_job(
     device = system_service.training_device(job_request.parameters.device)
     project = project_service.get_project_by_id(job_request.project_id)
     arch_id = job_request.parameters.model_architecture_id
-    arch_name = ModelManifestService.get_model_manifest_by_id(arch_id).name
+    manifest = ModelManifestService.get_model_manifest_by_id(arch_id)
+    arch_name = manifest.name
+    if manifest.task != project.task.task_type:
+        raise ValueError(
+            f"Model architecture '{arch_id}' is for task '{manifest.task}', "
+            f"but project '{project.name}' has task '{project.task.task_type}'."
+        )
+    if manifest.task is TaskType.CLASSIFICATION and arch_id.startswith("image-classification-anomalib-"):
+        validate_anomaly_label_names([label.name for label in project.task.labels])
     dataset_view_id = job_request.parameters.dataset_view_id
     dataset_view_name = (
         dataset_view_service.get_dataset_view_by_id(project_id=project.id, dataset_view_id=dataset_view_id).name

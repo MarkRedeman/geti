@@ -17,11 +17,11 @@ class LabelRepository(BaseRepository[LabelDB]):
         self.project_id = project_id
 
     def list_all(self) -> Sequence[LabelDB]:
-        """Get all labels by project ID."""
-        stmt = select(LabelDB).where(LabelDB.project_id == self.project_id)
+        """Get all labels by project ID in deterministic creation order."""
+        stmt = select(LabelDB).where(LabelDB.project_id == self.project_id).order_by(LabelDB.created_at, LabelDB.id)
         return self.db.execute(stmt).scalars().all()
 
     def list_ids(self) -> Sequence[str]:
-        """Get labels ID's by project ID."""
-        stmt = select(LabelDB.id).where(LabelDB.project_id == self.project_id)
+        """Get labels ID's by project ID in deterministic creation order."""
+        stmt = select(LabelDB.id).where(LabelDB.project_id == self.project_id).order_by(LabelDB.created_at, LabelDB.id)
         return self.db.execute(stmt).scalars().all()

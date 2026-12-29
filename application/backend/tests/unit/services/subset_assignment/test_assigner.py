@@ -223,6 +223,38 @@ class TestSubsetAssignerRequiredLabels:
             )
             assert subset_labels == {normal, anomaly}
 
+    @pytest.mark.parametrize(
+        "ratios",
+        [
+            SplitRatios(train=0.1, val=0.8, test=0.1),
+            SplitRatios(train=0.1, val=0.1, test=0.8),
+        ],
+    )
+    def test_required_labels_with_minimal_counts_and_skewed_ratios(self, fxt_assigner, ratios):
+        normal = uuid4()
+        anomaly = uuid4()
+        items = [DatasetItemWithLabels(item_id=uuid4(), labels={normal}) for _ in range(3)]
+        items += [DatasetItemWithLabels(item_id=uuid4(), labels={anomaly}) for _ in range(2)]
+        required = {
+            DatasetItemSubset.TRAINING: {normal},
+            DatasetItemSubset.VALIDATION: {normal, anomaly},
+            DatasetItemSubset.TESTING: {normal, anomaly},
+        }
+
+        result = fxt_assigner.assign(
+            items,
+            ratios,
+            has_all_subsets_assigned=False,
+            required_labels_by_subset=required,
+        )
+
+        labels_by_item = {item.item_id: item.labels for item in items}
+        labels_by_subset = {}
+        for assignment in result:
+            labels_by_subset.setdefault(assignment.subset, set()).update(labels_by_item[assignment.item_id])
+        for subset, labels in required.items():
+            assert labels.issubset(labels_by_subset.get(subset, set()))
+
     def test_raises_when_required_label_coverage_is_impossible(self, fxt_assigner, fxt_default_ratios):
         normal = uuid4()
         anomaly = uuid4()

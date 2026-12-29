@@ -268,7 +268,7 @@ class DatasetService(BaseSessionManagedService):
                     raise AnnotationValidationError(f"Label {str(annotation_label.id)} is not found in the project.")
 
     @staticmethod
-    def _validate_annotation_shapes(  # noqa: C901, PLR0912
+    def _validate_annotation_shapes(  # noqa: C901, PLR0912, PLR0915
         annotations: list[DatasetItemAnnotation],
         task: Task,
         labels: Sequence[Label] | None = None,
@@ -310,10 +310,19 @@ class DatasetService(BaseSessionManagedService):
                             "Segmentation project doesn't allow more than one label per annotation."
                         )
             case TaskType.ANOMALY_DETECTION:
+                if not annotations:
+                    raise AnnotationValidationError(
+                        "Anomaly detection project requires at least one full_image or polygon annotation."
+                    )
                 project_labels = labels if labels is not None else task.labels
+                normal_label_id = (
+                    project_labels[ANOMALY_NORMAL_LABEL_INDEX].id
+                    if len(project_labels) > ANOMALY_NORMAL_LABEL_INDEX
+                    else None
+                )
                 valid_label_ids = (
                     {
-                        project_labels[ANOMALY_NORMAL_LABEL_INDEX].id,
+                        normal_label_id,
                         project_labels[ANOMALY_ANOMALY_LABEL_INDEX].id,
                     }
                     if len(project_labels) > ANOMALY_ANOMALY_LABEL_INDEX
@@ -323,6 +332,8 @@ class DatasetService(BaseSessionManagedService):
                     project_labels[ANOMALY_ANOMALY_LABEL_INDEX].id if valid_label_ids is not None else None
                 )
                 full_image_annotations = 0
+                full_image_label_id: UUID | None = None
+                has_polygon_annotations = False
                 for annotation in annotations:
                     if len(annotation.labels) != 1:
                         raise AnnotationValidationError(
@@ -331,16 +342,18 @@ class DatasetService(BaseSessionManagedService):
                     match annotation.shape:
                         case FullImage():
                             full_image_annotations += 1
+                            full_image_label_id = annotation.labels[0].id
                             if full_image_annotations > 1:
                                 raise AnnotationValidationError(
                                     "Anomaly detection project doesn't allow more than one full_image annotation."
                                 )
-                            if valid_label_ids is not None and annotation.labels[0].id not in valid_label_ids:
+                            if valid_label_ids is not None and full_image_label_id not in valid_label_ids:
                                 raise AnnotationValidationError(
                                     "Anomaly detection full_image annotations must use either the normal or anomaly "
                                     "label."
                                 )
                         case Polygon():
+                            has_polygon_annotations = True
                             if anomaly_label_id is not None and annotation.labels[0].id != anomaly_label_id:
                                 raise AnnotationValidationError(
                                     "Anomaly detection polygon annotations must use the anomaly label."
@@ -349,6 +362,16 @@ class DatasetService(BaseSessionManagedService):
                             raise AnnotationValidationError(
                                 "Anomaly detection project supports only full_image and polygon shapes."
                             )
+                if (
+                    has_polygon_annotations
+                    and full_image_label_id is not None
+                    and normal_label_id is not None
+                    and full_image_label_id == normal_label_id
+                ):
+                    raise AnnotationValidationError(
+                        "Anomaly detection does not allow normal full_image annotations together with anomaly "
+                        "polygon annotations."
+                    )
 
     @staticmethod
     def _validate_annotations_coordinates(

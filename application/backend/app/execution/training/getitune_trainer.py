@@ -49,7 +49,7 @@ from app.models import TaskType as AppTaskType
 from app.models.model_manifest import TimmPretrainedWeights
 from app.models.model_revision import ModelFormat, ModelPrecision
 from app.models.system import DeviceInfo, DeviceType
-from app.models.task import ANOMALY_ANOMALY_LABEL_INDEX, ANOMALY_NORMAL_LABEL_INDEX
+from app.models.task import ANOMALY_ANOMALY_LABEL_INDEX, ANOMALY_NORMAL_LABEL_INDEX, validate_anomaly_label_names
 from app.models.training_configuration.configuration import TrainingConfiguration
 from app.models.training_configuration.dataset_preparation import Filtering
 from app.services import (
@@ -186,9 +186,18 @@ class GetiTuneTrainer(Execution[TrainingJobParams]):
             return weights_path
 
     @staticmethod
-    def _anomaly_required_labels(task: Task | None) -> dict[DatasetItemSubset, set[UUID]] | None:
-        if task is None or task.task_type is not AppTaskType.ANOMALY_DETECTION:
+    def _is_anomalib_classification(model_architecture_id: str | None) -> bool:
+        return bool(model_architecture_id and model_architecture_id.startswith("image-classification-anomalib-"))
+
+    @classmethod
+    def _anomaly_required_labels(
+        cls, task: Task | None, *, is_anomalib_classification: bool = False
+    ) -> dict[DatasetItemSubset, set[UUID]] | None:
+        is_anomaly_task = task is not None and task.task_type is AppTaskType.ANOMALY_DETECTION
+        if task is None or not (is_anomaly_task or is_anomalib_classification):
             return None
+        if is_anomalib_classification:
+            validate_anomaly_label_names([label.name for label in task.labels])
         if len(task.labels) <= ANOMALY_ANOMALY_LABEL_INDEX:
             raise ValueError("Anomaly detection requires exactly two labels (normal and anomaly).")
         normal_label_id = task.labels[ANOMALY_NORMAL_LABEL_INDEX].id
@@ -234,6 +243,7 @@ class GetiTuneTrainer(Execution[TrainingJobParams]):
         project_id: UUID,
         dataset_view_id: UUID | None = None,
         task: Task | None = None,
+        model_architecture_id: str | None = None,
     ) -> None:
         """Assigning subsets to all unassigned dataset items in the project dataset, or in the selected view."""
         with self._db_session_factory() as db:
@@ -243,7 +253,10 @@ class GetiTuneTrainer(Execution[TrainingJobParams]):
                 project_id, dataset_view_id=dataset_view_id
             )
 
-            required_labels_by_subset = self._anomaly_required_labels(task)
+            required_labels_by_subset = self._anomaly_required_labels(
+                task,
+                is_anomalib_classification=self._is_anomalib_classification(model_architecture_id),
+            )
             reassign_all_items = False
             if required_labels_by_subset is not None:
                 items_with_subsets = self._subset_service.get_items_with_labels(
@@ -914,6 +927,7 @@ class GetiTuneTrainer(Execution[TrainingJobParams]):
             project_id=project_id,
             dataset_view_id=params.dataset_view_id,
             task=task,
+            model_architecture_id=params.model_architecture_id,
         )
         dataset_info = self.prepare_training_dataset(
             project_id=project_id,
@@ -1024,6 +1038,15 @@ class GetiTuneTrainer(Execution[TrainingJobParams]):
         from getitune import TaskType
 
         filter_conditions = []
+        if getitune_task_type == TaskType.ANOMALY_DETECTION:
+            # Anomaly items always have an image-level label (counts as one annotation object), and
+            # anomalous items may have additional polygons. Normal items never have polygons.
+            polygon_count = pl.col(annotation_field).list.len()
+            object_count = (
+                pl.when(pl.col("label") == 1).then(pl.max_horizontal(polygon_count, pl.lit(1))).otherwise(pl.lit(1))
+            )
+        else:
+            object_count = pl.col(annotation_field).list.len()
 
         if filtering_config.min_annotation_objects.enable:
             min_value = filtering_config.min_annotation_objects.value
@@ -1032,14 +1055,14 @@ class GetiTuneTrainer(Execution[TrainingJobParams]):
                 # Multiclass label is a scalar - presence means exactly 1 annotation object
                 filter_conditions.append(pl.col(annotation_field).is_not_null())
             else:
-                filter_conditions.append(pl.col(annotation_field).list.len() >= min_value)
+                filter_conditions.append(object_count >= min_value)
 
         if filtering_config.max_annotation_objects.enable:
             max_value = filtering_config.max_annotation_objects.value
             logger.info("Filtering samples with a maximum of {} annotation objects", max_value)
             if getitune_task_type != TaskType.MULTI_CLASS_CLS:
                 # Max filtering is a no-op for multiclass (always 0 or 1 label)
-                filter_conditions.append(pl.col(annotation_field).list.len() <= max_value)
+                filter_conditions.append(object_count <= max_value)
 
         return filter_conditions
 

@@ -70,6 +70,26 @@ class TestEvaluationViewPrimaryMetric:
         assert map_metric is not None
         assert not map_metric.primary
 
+    def test_primary_metric_is_image_auroc_for_anomaly_metrics(self):
+        metrics = {
+            "image_accuracy": 0.9,
+            "image_auroc": 0.95,
+            "image_f1": 0.88,
+            "pixel_auroc": 0.85,
+            "pixel_f1": 0.75,
+        }
+        result = _make_evaluation_view(metrics)
+        primary_metrics = [m for m in result.metrics if m.primary]
+        assert len(primary_metrics) == 1
+        assert primary_metrics[0].name == EvaluationMetricName.IMAGE_AUROC
+        assert {m.name for m in result.metrics} == {
+            EvaluationMetricName.IMAGE_ACCURACY,
+            EvaluationMetricName.IMAGE_AUROC,
+            EvaluationMetricName.IMAGE_F1,
+            EvaluationMetricName.PIXEL_AUROC,
+            EvaluationMetricName.PIXEL_F1,
+        }
+
     def test_raises_when_no_known_primary_metric(self):
         """Should raise ValueError when no known primary metric is found."""
         metrics = {

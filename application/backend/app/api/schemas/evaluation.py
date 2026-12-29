@@ -21,6 +21,11 @@ class EvaluationMetricName(StrEnum):
     MAR_1 = "mAR@1"
     MAR_10 = "mAR@10"
     MAR_100 = "mAR@100"
+    IMAGE_ACCURACY = "image_accuracy"
+    IMAGE_AUROC = "image_auroc"
+    IMAGE_F1 = "image_f1"
+    PIXEL_AUROC = "pixel_auroc"
+    PIXEL_F1 = "pixel_f1"
 
 
 # Mapping from raw metric names (returned by getitune) to user-friendly metric names (returned by the API).
@@ -36,6 +41,11 @@ RAW_METRICS_TO_API_METRICS = {
     "mar_1": EvaluationMetricName.MAR_1,
     "mar_10": EvaluationMetricName.MAR_10,
     "mar_100": EvaluationMetricName.MAR_100,
+    "image_accuracy": EvaluationMetricName.IMAGE_ACCURACY,
+    "image_auroc": EvaluationMetricName.IMAGE_AUROC,
+    "image_f1": EvaluationMetricName.IMAGE_F1,
+    "pixel_auroc": EvaluationMetricName.PIXEL_AUROC,
+    "pixel_f1": EvaluationMetricName.PIXEL_F1,
 }
 
 
@@ -128,6 +138,8 @@ class EvaluationView(BaseModel):
             primary_metric_name = EvaluationMetricName.MAP
         elif "accuracy" in raw_keys:
             primary_metric_name = EvaluationMetricName.ACCURACY
+        elif "image_auroc" in raw_keys:
+            primary_metric_name = EvaluationMetricName.IMAGE_AUROC
         else:
             logger.error("Failed to resolve the primary evaluation metric. Raw metric keys: {}", raw_keys)
             raise ValueError("Unable to determine the primary evaluation metric.")

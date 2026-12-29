@@ -337,6 +337,24 @@ def _convert_anomaly_prediction(  # noqa: C901, PLR0912
     return annotations
 
 
+def _anomaly_confidence_score(prediction: "AnomalyResult") -> list[float]:
+    if prediction.pred_score is None:
+        return []
+    score = float(prediction.pred_score)
+    if prediction.pred_label is None or not prediction.pred_label.strip():
+        return [max(score, 1.0 - score)]
+    normalized_label = prediction.pred_label.strip().lower()
+    if normalized_label in ANOMALY_ANOMALY_LABEL_NAMES or any(
+        token in normalized_label for token in ("anomal", "defect", "bad", "abnormal")
+    ):
+        return [score]
+    if normalized_label in ANOMALY_NORMAL_LABEL_NAMES or any(
+        token in normalized_label for token in ("normal", "good", "background", "ok", "healthy")
+    ):
+        return [1.0 - score]
+    return [max(score, 1.0 - score)]
+
+
 def get_confidence_scores(prediction: "Result") -> list[float]:
     """
     Gets model prediction confidence scores depending on the
@@ -360,7 +378,7 @@ def get_confidence_scores(prediction: "Result") -> list[float]:
                 raise RuntimeError("The prediction is malformed because it does not contain labels")
             return [cast(float, label.confidence) for label in prediction.top_labels]
         case AnomalyResult():
-            return [prediction.pred_score] if prediction.pred_score is not None else []
+            return _anomaly_confidence_score(prediction)
     return []
 
 

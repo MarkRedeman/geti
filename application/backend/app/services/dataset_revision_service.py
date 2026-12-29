@@ -23,6 +23,7 @@ from app.models.dataset_revision import DatasetRevision, DatasetRevisionCounts
 from app.models.label import Label, LabelReference
 from app.models.media import ImageFormat
 from app.models.shape import FullImage, Point, Polygon, Rectangle, Shape
+from app.models.task import ANOMALY_ANOMALY_LABEL_INDEX, TaskType
 from app.repositories import DatasetRevisionRepository
 from app.services.ome.materialization import OME_PROJECTIONS_FILENAME
 from app.utils.images import convert_to_jpeg_compatible, crop_to_thumbnail
@@ -473,7 +474,7 @@ class DatasetRevisionService(BaseSessionManagedService):
             raise ResourceNotFoundError(ResourceType.DATASET_ITEM, item_id)
         return {**rows.row(0, named=True), "id": item_id}
 
-    def get_revision_annotations(
+    def get_revision_annotations(  # noqa: C901, PLR0912
         self, project: Project, revision_id: UUID, item_id: str
     ) -> tuple[list[Label], list[DatasetItemAnnotation]]:
         """Resolve training label indices against the revision's saved category order."""
@@ -482,7 +483,10 @@ class DatasetRevisionService(BaseSessionManagedService):
         metadata = json.loads(path.with_name("metadata.json").read_text(encoding="utf-8"))
         names = metadata["schema"]["categories"]["label"]["labels"]
         indices = row["label"]
-        indices = [indices] if isinstance(indices, int) else indices or []
+        if indices is None:
+            indices = []
+        elif not isinstance(indices, list | tuple):
+            indices = [int(indices)]
         colors = {label.name: label.color for label in project.task.labels}
         labels: dict[int, Label] = {}
         for index in indices:
@@ -497,6 +501,18 @@ class DatasetRevisionService(BaseSessionManagedService):
         refs = [LabelReference(id=labels[index].id) for index in indices]
         if not refs:
             return [], []
+
+        if project.task.task_type is TaskType.ANOMALY_DETECTION:
+            # Anomaly revisions store a single image-level label plus optional anomaly polygons.
+            annotations = [DatasetItemAnnotation(shape=FullImage(), labels=[refs[0]])]
+            if indices[0] == ANOMALY_ANOMALY_LABEL_INDEX and "polygons" in row:
+                for points in row["polygons"] or []:
+                    polygon_points = [Point(x=float(x), y=float(y)) for x, y in points]
+                    if polygon_points:
+                        annotations.append(
+                            DatasetItemAnnotation(shape=Polygon(points=polygon_points), labels=[refs[0]])
+                        )
+            return list(labels.values()), annotations
 
         shapes: list[Shape]
         if "bboxes" in row:

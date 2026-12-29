@@ -10,6 +10,7 @@ from app.api.schemas.dataset import DatasetFilters
 from app.core.jobs.models import JobType
 from app.models import DatasetItemSubset, TaskType
 from app.models.jobs import ImportDatasetAsNewProjectJob, ImportDatasetToProjectJob, PrepareDatasetForImportJob
+from app.models.task import validate_anomaly_label_names
 
 from .base import BaseJobRequest
 
@@ -92,6 +93,12 @@ class ImportDatasetNewParams(BaseModel):
     filters: DatasetFilters = Field(
         default_factory=DatasetFilters, description="Filters to apply to the dataset during import"
     )
+
+    @model_validator(mode="after")
+    def validate_anomaly_labels(self) -> "ImportDatasetNewParams":
+        if self.project.task_type is TaskType.ANOMALY_DETECTION:
+            validate_anomaly_label_names(self.filters.labels or [])
+        return self
 
     model_config = {
         "json_schema_extra": {

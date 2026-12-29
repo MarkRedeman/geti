@@ -372,6 +372,33 @@ class TestAnomalyDetectionConversion:
 
         assert fxt_anomaly_converter.convert_sample(sample) is None
 
+    def test_anomaly_mapping_uses_resolved_project_label_instead_of_raw_index(self):
+        project_labels = [
+            Label(id=uuid4(), name="Normal", color="#00FF00", hotkey=None),
+            Label(id=uuid4(), name="Anomaly", color="#FF0000", hotkey=None),
+        ]
+        converter = DatumaroSampleToGetiAnnotationConverter(
+            project_labels,
+            LabelCategories(labels=("Defect", "Good")),
+            {"Defect": "Anomaly", "Good": "Normal"},
+        )
+        polygons = np.empty(1, dtype=object)
+        polygons[:] = [np.asarray([[0.0, 0.0], [10.0, 0.0], [10.0, 10.0]], dtype=np.float32)]
+
+        anomaly_result = converter.convert_sample(
+            AnomalyDetectionImportExportSample(label=0, polygons=polygons, user_reviewed=True)
+        )
+        normal_result = converter.convert_sample(
+            AnomalyDetectionImportExportSample(label=1, polygons=polygons, user_reviewed=True)
+        )
+
+        assert anomaly_result is not None
+        assert len(anomaly_result) == 2
+        assert anomaly_result[0].labels == [LabelReference(id=project_labels[1].id)]
+        assert normal_result == [
+            DatasetItemAnnotation(shape=FullImage(), labels=[LabelReference(id=project_labels[0].id)])
+        ]
+
     def test_skips_empty_polygons(self, fxt_anomaly_converter, fxt_anomaly_labels):
         polygons = np.empty(2, dtype=object)
         polygons[:] = [

@@ -578,6 +578,37 @@ class TestGetiTuneTrainerAssignAnomalySubsets:
         }
         fxt_subset_service.update_subset_assignments.assert_called_once_with(project_id, expected_assignments)
 
+    def test_assigns_required_labels_for_anomalib_classification_project(
+        self,
+        fxt_getitune_trainer: Callable[[], GetiTuneTrainer],
+        fxt_subset_service: Mock,
+        fxt_assigner: Mock,
+    ) -> None:
+        getitune_trainer = fxt_getitune_trainer()
+        project_id = uuid4()
+        task = self._task()
+        task.task_type = TaskType.CLASSIFICATION
+        normal_label, anomaly_label = task.labels
+        items = [DatasetItemWithLabels(item_id=uuid4(), labels={normal_label.id}) for _ in range(3)] + [
+            DatasetItemWithLabels(item_id=uuid4(), labels={anomaly_label.id}) for _ in range(2)
+        ]
+        fxt_subset_service.get_unassigned_items_with_labels.return_value = []
+        fxt_subset_service.get_items_with_labels.return_value = [(item, DatasetItemSubset.TRAINING) for item in items]
+        fxt_assigner.assign.return_value = []
+
+        getitune_trainer.assign_subsets(
+            training_config=self._training_config(),
+            project_id=project_id,
+            task=task,
+            model_architecture_id="image-classification-anomalib-padim",
+        )
+
+        assert fxt_assigner.assign.call_args.kwargs["required_labels_by_subset"] == {
+            DatasetItemSubset.TRAINING: {normal_label.id},
+            DatasetItemSubset.VALIDATION: {normal_label.id, anomaly_label.id},
+            DatasetItemSubset.TESTING: {normal_label.id, anomaly_label.id},
+        }
+
     def test_raises_clear_error_when_anomaly_items_cannot_cover_both_classes(
         self,
         fxt_getitune_trainer: Callable[[], GetiTuneTrainer],
@@ -2306,13 +2337,13 @@ def _make_multilabel_dataset(
 
 
 def _make_anomaly_dataset(
-    *polygon_counts: int, subset: Subset = Subset.TRAINING
+    *polygon_counts: int, subset: Subset = Subset.TRAINING, labels: tuple[int, ...] | None = None
 ) -> Dataset[AnomalyDetectionTrainingSample]:
     """Build an AnomalyDetectionTrainingSample dataset where each sample has the given number of polygons."""
     dataset: Dataset[AnomalyDetectionTrainingSample] = Dataset(
         AnomalyDetectionTrainingSample, categories={"label": _LABEL_CATEGORIES}
     )
-    for count in polygon_counts:
+    for index, count in enumerate(polygon_counts):
         polygons = np.empty(count, dtype=object)
         polygons[:] = [
             np.asarray([[0.0, 0.0], [1.0, 0.0], [1.0, 1.0], [0.0, 1.0]], dtype=np.float32) for _ in range(count)
@@ -2323,7 +2354,7 @@ def _make_anomaly_dataset(
                 image=_DUMMY_IMAGE,
                 image_info=_IMG_INFO,
                 subset=subset,
-                label=1,
+                label=labels[index] if labels is not None else 1,
                 polygons=polygons,
             )
         )
@@ -2474,6 +2505,22 @@ class TestGetiTuneTrainerFilterDataset:
         result = fxt_getitune_trainer().filter_dataset(dm_dataset=dataset, task=task, training_config=training_config)
 
         assert len(result.df) == 2
+
+    @pytest.mark.skipif(
+        not hasattr(GetiTuneTaskType, "ANOMALY_DETECTION"),
+        reason="getitune does not provide TaskType.ANOMALY_DETECTION yet",
+    )
+    def test_anomaly_min_filter_keeps_normal_and_label_only_anomaly_samples(
+        self, fxt_getitune_trainer: Callable[[], GetiTuneTrainer]
+    ) -> None:
+        """Normal and label-only anomalous samples count as one annotation object and pass min=1."""
+        task = Task(task_type=TaskType.ANOMALY_DETECTION)
+        dataset = _make_anomaly_dataset(0, 0, 0, labels=(0, 0, 1))
+        training_config = _make_training_config(min_enabled=True, min_value=1)
+
+        result = fxt_getitune_trainer().filter_dataset(dm_dataset=dataset, task=task, training_config=training_config)
+
+        assert len(result.df) == 3
 
     @pytest.mark.skipif(
         not hasattr(GetiTuneTaskType, "ANOMALY_DETECTION"),

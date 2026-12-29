@@ -18,6 +18,7 @@ from sqlalchemy.orm import Session
 from app.execution.base import step
 from app.models import Label, Project, Task
 from app.models.jobs import ImportDatasetAsNewProjectJobParams
+from app.models.task import TaskType, validate_anomaly_label_names
 from app.services import DatasetService, LabelService, MediaService, ProjectService
 
 from .base_import import BaseDatasetImport
@@ -68,6 +69,8 @@ class ImportDatasetAsNewProject(BaseDatasetImport[ImportDatasetAsNewProjectJobPa
 
     @step("Create new project", 10)
     def create_project(self, params: ImportDatasetAsNewProjectJobParams, exclusive_labels: bool) -> Project:
+        if params.task_type is TaskType.ANOMALY_DETECTION:
+            validate_anomaly_label_names(params.labels or [])
         project_labels = (
             [
                 Label(

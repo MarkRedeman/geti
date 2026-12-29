@@ -182,6 +182,38 @@ class TestAnomalyHeatmapOverlayHelper(unittest.TestCase):
         assert data_url is not None
         assert data_url.startswith("data:image/png;base64,")
 
+    def test_does_not_rescale_uint8_map_with_small_values(self):
+        import base64
+        import io
+
+        import numpy as np
+        from PIL import Image as PILImage
+
+        from app.utils.visualization import anomaly_heatmap_overlay_data_url
+
+        anomaly_map = np.zeros((10, 10), dtype=np.uint8)
+        anomaly_map[2:4, 2:4] = 1
+        data_url = anomaly_heatmap_overlay_data_url(anomaly_map)
+        assert data_url is not None
+        image = PILImage.open(io.BytesIO(base64.b64decode(data_url.split(",", 1)[1])))
+        rgba = np.asarray(image)
+        assert int(rgba[0, 0, 3]) == 0
+        assert int(rgba[2, 2, 3]) <= 2
+
+    def test_squeezes_trailing_singleton_channel(self):
+        import base64
+        import io
+
+        import numpy as np
+        from PIL import Image as PILImage
+
+        from app.utils.visualization import anomaly_heatmap_overlay_data_url
+
+        data_url = anomaly_heatmap_overlay_data_url(np.full((20, 30, 1), 0.5, dtype=np.float32))
+        assert data_url is not None
+        image = PILImage.open(io.BytesIO(base64.b64decode(data_url.split(",", 1)[1])))
+        assert image.size == (30, 20)
+
 
 class TestVisualizationHelpers(unittest.TestCase):
     def test_compute_scale_handles_none_or_empty(self):

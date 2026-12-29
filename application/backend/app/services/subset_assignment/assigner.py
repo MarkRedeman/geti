@@ -179,12 +179,14 @@ class SubsetAssigner:
                 frozenset().union(*(items[i].labels for i in items_by_group[key])) for key in group_keys
             ]
             indices_by_subset = self._stratify(labels_per_unit, target_ratios)
-            if not has_all_subsets_assigned:
-                self._ensure_all_subsets_nonempty(indices_by_subset)
             if not required_labels_by_subset:
+                if not has_all_subsets_assigned:
+                    self._ensure_all_subsets_nonempty(indices_by_subset)
                 return True, indices_by_subset
             try:
                 self._ensure_required_labels(labels_per_unit, indices_by_subset, required_labels_by_subset)
+                if not has_all_subsets_assigned:
+                    self._ensure_all_subsets_nonempty(indices_by_subset)
                 return True, indices_by_subset
             except ValueError:
                 logger.warning(
@@ -196,10 +198,10 @@ class SubsetAssigner:
 
         labels_per_unit = [item.labels for item in items]
         indices_by_subset = self._stratify(labels_per_unit, target_ratios)
-        if not has_all_subsets_assigned:
-            self._ensure_all_subsets_nonempty(indices_by_subset)
         if required_labels_by_subset:
             self._ensure_required_labels(labels_per_unit, indices_by_subset, required_labels_by_subset)
+        if not has_all_subsets_assigned:
+            self._ensure_all_subsets_nonempty(indices_by_subset)
         return False, indices_by_subset
 
     @staticmethod
