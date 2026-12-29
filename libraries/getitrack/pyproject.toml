@@ -61,7 +61,7 @@ lint = [
 
 [tool.uv]
 default-groups = ["dev", "lint"]
-required-version = "~=0.10.4"
+required-version = ">=0.10.4"
 
 [tool.hatch.version]
 path = "src/getitrack/__init__.py"
