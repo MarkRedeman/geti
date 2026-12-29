@@ -8,7 +8,7 @@ import torch
 from libreyolo.training.callbacks import TrainEndEvent, TrainEpochEvent, TrainStartEvent
 
 from getitune.backend.libreyolo.callbacks import GetiMetricsCallback
-from getitune.backend.libreyolo.engine import LibreYOLOEngine
+from getitune.backend.libreyolo.engine import LibreYOLOEngine, _make_bboxes, _make_image_info
 
 
 def test_metrics_callback_writes_geti_csv(tmp_path: Path) -> None:
@@ -77,3 +77,12 @@ def test_engine_helpers() -> None:
     assert LibreYOLOEngine._format_torchmetrics_results({"map": 1, "map_per_class": [1, 2]}) == {"test/map": 1.0}
     assert LibreYOLOEngine._extract_progress_callback(None) == (None, 0.0, 100.0)
     assert LibreYOLOEngine.is_supported("model", "data") is False
+
+
+def test_prediction_entity_helpers() -> None:
+    info = _make_image_info(3, (640, 480))
+    assert info.img_idx == 3
+    assert info.ori_shape == (640, 480)
+    bboxes = _make_bboxes(torch.tensor([[1.0, 2.0, 3.0, 4.0]]), (640, 480))
+    assert bboxes.shape == (1, 4)
+    assert bboxes.canvas_size == (640, 480)

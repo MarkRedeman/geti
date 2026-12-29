@@ -45,13 +45,13 @@ logger = logging.getLogger(__name__)
 
 def _make_image_info(img_idx: int, shape: tuple[int, int]) -> ImageInfo:
     """Construct an ImageInfo without triggering Tensor overload resolution."""
-    wrap = object.__getattribute__(ImageInfo, "_wrap")
+    wrap = object.__getattribute__(ImageInfo, "_wrap").__get__(None, ImageInfo)
     return cast("ImageInfo", wrap(torch.empty(0), img_idx=img_idx, img_shape=shape, ori_shape=shape))
 
 
 def _make_bboxes(boxes: torch.Tensor, canvas_size: tuple[int, int]) -> tv_tensors.BoundingBoxes:
     """Construct BoundingBoxes without triggering Tensor overload resolution."""
-    wrap = object.__getattribute__(tv_tensors.BoundingBoxes, "_wrap")
+    wrap = object.__getattribute__(tv_tensors.BoundingBoxes, "_wrap").__get__(None, tv_tensors.BoundingBoxes)
     return cast("tv_tensors.BoundingBoxes", wrap(boxes, format="XYXY", canvas_size=canvas_size))
 
 
