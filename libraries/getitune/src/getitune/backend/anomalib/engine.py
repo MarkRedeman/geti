@@ -238,9 +238,7 @@ class AnomalibEngine(Engine):
             datamodule.setup("test")
         dataloader = datamodule.test_dataloader()
 
-        module = self._model.module
-        if hasattr(module, "eval") and callable(module.eval):
-            module.eval()
+        module = self._prepare_module_for_inference()
 
         metric_obj: Any | None = None
         if metric is not None:
@@ -313,9 +311,7 @@ class AnomalibEngine(Engine):
         if conf is not None:
             logger.debug("AnomalibEngine.predict ignores conf=%s; predictions use calibrated thresholds.", conf)
 
-        module = self._model.module
-        if hasattr(module, "eval") and callable(module.eval):
-            module.eval()
+        module = self._prepare_module_for_inference()
 
         if source is not None:
             if self._is_native_anomaly:
@@ -710,9 +706,7 @@ class AnomalibEngine(Engine):
             datamodule.setup("test")
         dataloader = datamodule.test_dataloader()
 
-        module = self._model.module
-        if hasattr(module, "eval") and callable(module.eval):
-            module.eval()
+        module = self._prepare_module_for_inference()
 
         label_info = self._model.label_info
         if label_info is None:
@@ -1245,6 +1239,17 @@ class AnomalibEngine(Engine):
         if device_str.isdigit():
             return torch.device(f"cuda:{device_str}")
         return torch.device(device_str)
+
+    def _prepare_module_for_inference(self) -> object:
+        """Load the wrapped module, move it to the configured device, and switch to eval mode."""
+        module = self._model.module
+        to_device = getattr(module, "to", None)
+        if callable(to_device):
+            module = to_device(self._device)
+        eval_fn = getattr(module, "eval", None)
+        if callable(eval_fn):
+            eval_fn()
+        return module
 
     def _resolve_batch_size(self, batch: int | None) -> int:
         resolved_batch = batch if batch is not None else self._train_args.get("batch", 32)

@@ -136,6 +136,29 @@ def test_resolve_precision_handles_cpu_and_other_values(caplog: pytest.LogCaptur
     assert AnomalibEngine._resolve_precision("nonsense", torch.device("cuda")) == "32-true"
 
 
+def test_prepare_module_for_inference_moves_to_device_and_sets_eval(tmp_path: Path) -> None:
+    calls: list[tuple[str, object]] = []
+
+    class FakeModule:
+        def to(self, device: torch.device) -> FakeModule:
+            calls.append(("to", device))
+            return self
+
+        def eval(self) -> FakeModule:
+            calls.append(("eval", None))
+            return self
+
+    fake_module = FakeModule()
+    model = AnomalibClassificationModel("Padim", ["Normal", "Anomaly"])
+    model._module = fake_module
+    engine = AnomalibEngine(model=model, data=_fake_datamodule(), work_dir=tmp_path, device="xpu")
+
+    result = engine._prepare_module_for_inference()
+
+    assert result is fake_module
+    assert calls == [("to", torch.device("xpu")), ("eval", None)]
+
+
 def test_create_anomalib_engine_uses_xpu_strategy_and_precision_plugin(
     tmp_path: Path,
     monkeypatch: pytest.MonkeyPatch,
