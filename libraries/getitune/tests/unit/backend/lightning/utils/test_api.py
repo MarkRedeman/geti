@@ -28,6 +28,7 @@ def test_list_models_pattern() -> None:
     models = list_models(pattern="efficient")
 
     target = [
+        "anomalib_efficient_ad",
         "efficientnet_b0",
         "efficientnet_v2",
         "maskrcnn_efficientnetb2b",
