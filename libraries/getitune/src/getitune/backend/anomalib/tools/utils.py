@@ -20,6 +20,7 @@ from getitune.types.task import TaskType
 RECIPE_DIR: Path = Path(__file__).resolve().parents[3] / "recipe"
 TASK_TO_RECIPE_SUBDIR: dict[str, str] = {
     TaskType.MULTI_CLASS_CLS.value: "classification/multi_class_cls",
+    "ANOMALY_DETECTION": "anomaly_detection",
 }
 SUPPORTED_TASKS: frozenset[str] = frozenset(TASK_TO_RECIPE_SUBDIR)
 

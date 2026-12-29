@@ -14,6 +14,7 @@ from warnings import warn
 
 from jsonargparse import ArgumentParser, Namespace
 
+from getitune.backend.anomalib.models.anomaly import AnomalibAnomalyDetectionModel
 from getitune.backend.anomalib.models.base import AnomalibModel
 from getitune.backend.anomalib.models.classification import AnomalibClassificationModel
 from getitune.backend.anomalib.tools.utils import (
@@ -67,7 +68,7 @@ class Configurator:
               against the recipes folder using the configured task.
             - ``Path``: Path to a model recipe YAML file. Loaded directly.
             - ``AnomalibModel``: An already-instantiated model.
-        task: Task identifier (only ``MULTI_CLASS_CLS`` is supported).
+        task: Task identifier (``MULTI_CLASS_CLS`` or ``ANOMALY_DETECTION``).
         training: Optional training args dict merged over the recipe.
         export: Optional export config dict merged over the recipe.
     """
@@ -559,4 +560,4 @@ class Configurator:
         return config
 
 
-__all__ = ["AnomalibClassificationModel", "Configurator"]
+__all__ = ["AnomalibAnomalyDetectionModel", "AnomalibClassificationModel", "Configurator"]

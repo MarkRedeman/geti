@@ -60,6 +60,7 @@ def _make_exporter(
     image_threshold: float = 0.7,
     pixel_threshold: float = 0.6,
     normalization_scale: float = 2.5,
+    anomalib_task: str = "classification",
 ) -> AnomalibModelExporter:
     return AnomalibModelExporter(
         task_level_export_parameters=task_level_export_parameters or _export_parameters(),
@@ -69,6 +70,7 @@ def _make_exporter(
         image_threshold=image_threshold,
         pixel_threshold=pixel_threshold,
         normalization_scale=normalization_scale,
+        anomalib_task=anomalib_task,
     )
 
 
@@ -148,6 +150,35 @@ class TestAnomalibModelExporterMetadata:
         metadata = exporter.metadata
         assert metadata[("model_info", "anomalib_image_threshold")] == "0.5"
         assert metadata[("model_info", "anomalib_normalization_scale")] == "1.0"
+
+    def test_native_anomaly_metadata_uses_anomaly_task_and_model_type(self) -> None:
+        params = TaskLevelExportParameters(
+            model_type="AnomalibAnomalyDetection",
+            model_name="Padim",
+            task_type="anomaly_detection",
+            label_info=_label_info(),
+            optimization_config={},
+            confidence_threshold=None,
+            multilabel=None,
+            nms_execute=False,
+        )
+        exporter = _make_exporter(
+            task_level_export_parameters=params,
+            anomalib_task="anomaly_detection",
+        )
+        metadata = exporter.metadata
+        assert metadata[("model_info", "model_type")] == "AnomalibAnomalyDetection"
+        assert metadata[("model_info", "task_type")] == "anomaly_detection"
+        assert metadata[("model_info", "anomalib_task")] == "anomaly_detection"
+        assert metadata[("model_info", "anomalib_model_name")] == "Padim"
+        assert metadata[("model_info", "anomalib_learning_type")] == "one_class"
+        assert metadata[("model_info", "anomalib_image_threshold")] == "0.7"
+        assert metadata[("model_info", "anomalib_pixel_threshold")] == "0.6"
+        assert metadata[("model_info", "anomalib_normalization_scale")] == "2.5"
+        assert metadata[("model_info", "anomalib_outputs_normalized")] == "True"
+        assert metadata[("model_info", "nms_execute")] == "False"
+        assert ("model_info", "confidence_threshold") not in metadata
+        assert all(isinstance(value, str) for value in metadata.values())
 
 
 class TestAnomalibModelExporterOnnx:

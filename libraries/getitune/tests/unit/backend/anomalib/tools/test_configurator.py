@@ -10,11 +10,13 @@ from pathlib import Path
 import pytest
 
 from getitune.backend.anomalib.engine import AnomalibEngine
+from getitune.backend.anomalib.models.anomaly import AnomalibAnomalyDetectionModel
 from getitune.backend.anomalib.models.classification import AnomalibClassificationModel
 from getitune.backend.anomalib.tools.configurator import Configurator
 from getitune.types.label import LabelInfo
 
 _RECIPE_DIR = Path(__file__).resolve().parents[5] / "src" / "getitune" / "recipe" / "classification" / "multi_class_cls"
+_ANOMALY_RECIPE_DIR = Path(__file__).resolve().parents[5] / "src" / "getitune" / "recipe" / "anomaly_detection"
 
 
 @pytest.mark.parametrize(
@@ -167,3 +169,89 @@ def test_build_datamodule_from_classification_asset() -> None:
     assert datamodule.train_subset.batch_size == 32
     assert datamodule.val_subset.batch_size == 32
     assert datamodule.test_subset.batch_size == 32
+
+
+@pytest.mark.parametrize(
+    ("recipe_name", "expected_model", "expected_epochs", "expected_weight_decay"),
+    [
+        ("anomalib_padim", "Padim", 1, 0.0001),
+        ("anomalib_patchcore", "Patchcore", 1, 0.0001),
+        ("anomalib_efficient_ad", "EfficientAd", 10, 0.00001),
+    ],
+)
+def test_convert_anomaly_recipe_defaults(
+    recipe_name: str,
+    expected_model: str,
+    expected_epochs: int,
+    expected_weight_decay: float,
+) -> None:
+    recipe_path = _ANOMALY_RECIPE_DIR / f"{recipe_name}.yaml"
+    config = Configurator.convert(recipe_path)
+
+    assert config["backend"] == "anomalib"
+    assert config["task"] == "ANOMALY_DETECTION"
+    assert config["model"]["class_path"] == ("getitune.backend.anomalib.models.anomaly.AnomalibAnomalyDetectionModel")
+    assert config["model"]["init_args"]["model_name"] == expected_model
+    assert config["model"]["init_args"]["pretrained"] is True
+    assert config["model"]["init_args"]["imgsz"] == 256
+    assert config["training"]["epochs"] == expected_epochs
+    assert config["training"]["batch"] == 32
+    assert config["training"]["lr"] == pytest.approx(0.0001)
+    assert config["training"]["weight_decay"] == pytest.approx(expected_weight_decay)
+    assert config["max_epochs"] == expected_epochs
+    assert config["export"]["format"] == "OPENVINO"
+    assert config["export"]["precision"] == "FP32"
+    assert config["data"]["input_size"] == [256, 256]
+    assert config["data"]["tile_config"] == {"enable_tiler": False, "enable_adaptive_tiling": False}
+    for subset in ("train_subset", "val_subset", "test_subset"):
+        assert config["data"][subset]["batch_size"] == 32
+        assert config["data"][subset]["augmentations_gpu"] == []
+
+
+def test_configure_and_create_native_anomaly_model() -> None:
+    configurator = Configurator(
+        data=Path("dummy"),
+        model="anomalib_padim",
+        task="ANOMALY_DETECTION",
+    )
+    assert configurator.task == "ANOMALY_DETECTION"
+    label_info = LabelInfo(
+        label_names=["Normal", "Anomaly"],
+        label_ids=["0", "1"],
+        label_groups=[["Normal", "Anomaly"]],
+    )
+    model = configurator.create_model(label_info)
+    assert isinstance(model, AnomalibAnomalyDetectionModel)
+    assert model.model_name == "Padim"
+    assert model.task == "anomaly_detection"
+    assert model.label_info == label_info
+    assert model._export_parameters.task_type == "anomaly_detection"
+    assert model._export_parameters.model_type == "AnomalibAnomalyDetection"
+
+    engine = configurator.create_engine(model, data=Path("dummy"), work_dir=Path("work"), device="cpu")
+    assert isinstance(engine, AnomalibEngine)
+    assert engine.model is model
+
+
+def test_anomaly_recipe_applies_hyper_parameters() -> None:
+    recipe_path = _ANOMALY_RECIPE_DIR / "anomalib_efficient_ad.yaml"
+    config = Configurator.convert(
+        recipe_path,
+        {
+            "training": {
+                "learning_rate": 0.002,
+                "weight_decay": 0.003,
+                "max_epochs": 4,
+                "batch_size": 8,
+                "input_size_height": 192,
+                "input_size_width": 160,
+            }
+        },
+    )
+    assert config["training"]["lr"] == pytest.approx(0.002)
+    assert config["training"]["weight_decay"] == pytest.approx(0.003)
+    assert config["training"]["epochs"] == 4
+    assert config["training"]["batch"] == 8
+    assert config["model"]["init_args"]["imgsz"] == 192
+    assert config["data"]["input_size"] == [192, 160]
+    assert config["data"]["train_subset"]["batch_size"] == 8

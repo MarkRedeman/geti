@@ -239,26 +239,36 @@ class AnomalibModel:
         self._ensure_validation_metrics(module)
         return module
 
-    @staticmethod
-    def _ensure_validation_metrics(module: object) -> None:
-        """Expose validation AUROC when a model's evaluator has no val metrics.
+    def _ensure_validation_metrics(self, module: object) -> None:
+        """Expose validation metrics when a model's evaluator has no val metrics.
 
         Anomalib's default evaluator only configures test metrics. Geti's
         training progress/metrics CSV expects validation metrics per epoch, so
-        add image-level AUROC when the evaluator has an empty ``val_metrics``
-        list. Models that already define validation metrics are left untouched.
+        add validation metrics when the evaluator has an empty ``val_metrics``
+        list. Classification wrappers add image-level AUROC; native anomaly
+        detection wrappers add image/pixel AUROC and F1. Models that already
+        define validation metrics are left untouched.
         """
         evaluator = getattr(module, "evaluator", None)
         if evaluator is None or getattr(evaluator, "val_metrics", None):
             return
         try:
-            from anomalib.metrics import AUROC
+            from anomalib.metrics import AUROC, F1Score
             from torch.nn import ModuleList
         except ImportError:
             logger.debug("Anomalib metrics unavailable; skipping default validation metric setup.")
             return
+        if self.task == "anomaly_detection":
+            metrics = [
+                AUROC(fields=["pred_score", "gt_label"], prefix="image_", strict=False),
+                F1Score(fields=["pred_label", "gt_label"], prefix="image_", strict=False),
+                AUROC(fields=["anomaly_map", "gt_mask"], prefix="pixel_", strict=False),
+                F1Score(fields=["pred_mask", "gt_mask"], prefix="pixel_", strict=False),
+            ]
+        else:
+            metrics = [AUROC(fields=["pred_score", "gt_label"], prefix="image_")]
         try:
-            evaluator.val_metrics = ModuleList([AUROC(fields=["pred_score", "gt_label"], prefix="image_")])
+            evaluator.val_metrics = ModuleList(metrics)
         except (AttributeError, TypeError, ValueError):
             logger.debug("Could not add default validation metric to %s", type(module).__name__, exc_info=True)
 
@@ -433,6 +443,7 @@ class AnomalibModel:
             data_input_params=self.data_input_params,
             anomalib_model_name=self.model_name,
             anomalib_learning_type=self.learning_type,
+            anomalib_task=self.task,
             image_threshold=thresholds["image_threshold"],
             pixel_threshold=thresholds["pixel_threshold"],
             normalization_scale=thresholds["normalization_scale"],

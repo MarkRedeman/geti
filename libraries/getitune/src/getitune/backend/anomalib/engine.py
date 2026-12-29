@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import csv
 import logging
+import math
 import os
 import shutil
 import time
@@ -19,7 +20,12 @@ import yaml
 from torchvision import tv_tensors
 
 from getitune.backend.anomalib.callbacks import MetricsRecorder, scalar_metrics
-from getitune.backend.anomalib.data.materializer import MaterializedDataset, materialize_dataset
+from getitune.backend.anomalib.data.materializer import (
+    MaterializedDataset,
+    materialize_anomaly_dataset,
+    materialize_dataset,
+)
+from getitune.backend.anomalib.models.anomaly import AnomalibAnomalyDetectionModel
 from getitune.backend.anomalib.models.base import AnomalibModel
 from getitune.backend.anomalib.models.classification import AnomalibClassificationModel
 from getitune.backend.anomalib.tools.configurator import Configurator
@@ -223,6 +229,9 @@ class AnomalibEngine(Engine):
         for key, value in kwargs.items():
             logger.warning("Ignoring unsupported test argument '%s'=%r for AnomalibEngine.", key, value)
 
+        if self._is_native_anomaly:
+            return self._test_anomaly(metric=metric, callbacks=callbacks)
+
         progress_fn, min_p, max_p = self._extract_progress_callback(callbacks)
         datamodule = self._get_geti_datamodule()
         if hasattr(datamodule, "setup") and callable(datamodule.setup):
@@ -309,7 +318,11 @@ class AnomalibEngine(Engine):
             module.eval()
 
         if source is not None:
+            if self._is_native_anomaly:
+                return cast("ANNOTATIONS", self._predict_anomaly_from_source(module, Path(source), **kwargs))
             return cast("ANNOTATIONS", self._predict_from_source(module, Path(source), **kwargs))
+        if self._is_native_anomaly:
+            return cast("ANNOTATIONS", self._predict_anomaly_from_datamodule(module))
         return cast("ANNOTATIONS", self._predict_from_datamodule(module))
 
     def export(
@@ -405,6 +418,13 @@ class AnomalibEngine(Engine):
         return self._model
 
     @property
+    def _is_native_anomaly(self) -> bool:
+        """Whether the wrapped model uses the native anomaly detection task."""
+        return getattr(self._model, "task", None) == "anomaly_detection" or isinstance(
+            self._model, AnomalibAnomalyDetectionModel
+        )
+
+    @property
     def best_checkpoint(self) -> Path | None:
         """Path to the best model checkpoint after training."""
         if self._last_train_checkpoint is not None and self._last_train_checkpoint.exists():
@@ -432,8 +452,16 @@ class AnomalibEngine(Engine):
             raise ValueError(msg)
         from getitune.types.task import TaskType
 
+        task_value = "ANOMALY_DETECTION" if self._is_native_anomaly else TaskType.MULTI_CLASS_CLS.value
+        try:
+            task = TaskType(task_value)
+        except ValueError as exc:
+            if self._is_native_anomaly:
+                msg = "Native anomaly detection requires TaskType.ANOMALY_DETECTION to be available."
+                raise RuntimeError(msg) from exc
+            raise
         self._datamodule = DataModule(
-            task=TaskType.MULTI_CLASS_CLS,
+            task=task,
             data_root=str(self._data_root),
             input_size=(self._model.imgsz, self._model.imgsz),
         )
@@ -442,12 +470,19 @@ class AnomalibEngine(Engine):
     def _prepare_materialized_dataset(self) -> MaterializedDataset:
         if self._materialized_dataset is None:
             datamodule = self._get_geti_datamodule()
-            self._materialized_dataset = materialize_dataset(
-                datamodule,
-                self._work_dir,
-                is_fit_only=self._model.is_fit_only,
-                reuse=True,
-            )
+            if self._is_native_anomaly:
+                self._materialized_dataset = materialize_anomaly_dataset(
+                    datamodule,
+                    self._work_dir,
+                    reuse=True,
+                )
+            else:
+                self._materialized_dataset = materialize_dataset(
+                    datamodule,
+                    self._work_dir,
+                    is_fit_only=self._model.is_fit_only,
+                    reuse=True,
+                )
         return self._materialized_dataset
 
     def _create_folder_datamodule(
@@ -468,18 +503,23 @@ class AnomalibEngine(Engine):
                 raise ImportError(msg) from exc
             raise
 
-        return Folder(
-            name="getitune-anomalib",
-            root=str(materialized.root),
-            normal_dir="train/good",
-            normal_test_dir=["val/good", "test/good"],
-            abnormal_dir=["val/bad", "test/bad"],
-            train_batch_size=batch,
-            eval_batch_size=batch,
-            num_workers=num_workers,
-            val_split_mode="same_as_test",
-            test_split_mode="from_dir",
-        )
+        folder_kwargs: dict[str, Any] = {
+            "name": "getitune-anomalib",
+            "root": str(materialized.root),
+            "normal_dir": "train/good",
+            "normal_test_dir": ["val/good", "test/good"],
+            "abnormal_dir": ["val/bad", "test/bad"],
+            "train_batch_size": batch,
+            "eval_batch_size": batch,
+            "num_workers": num_workers,
+            "val_split_mode": "same_as_test",
+            "test_split_mode": "from_dir",
+        }
+        if materialized.mask_dirs:
+            folder_kwargs["mask_dir"] = [
+                path.relative_to(materialized.root).as_posix() for path in materialized.mask_dirs
+            ]
+        return Folder(**folder_kwargs)
 
     # ── Anomalib training/export adapters ─────────────────────────────────
 
@@ -644,6 +684,355 @@ class AnomalibEngine(Engine):
         logger.warning("Ignoring stale checkpoint pointer: %s", checkpoint)
         return None
 
+    # ── Native anomaly detection helpers ──────────────────────────────────
+
+    def _test_anomaly(
+        self,
+        *,
+        metric: Callable[..., Any] | None,
+        callbacks: list[Any] | None,
+    ) -> dict[str, float]:
+        """Evaluate a native anomaly model with Geti anomaly metric semantics."""
+        progress_fn, min_p, max_p = self._extract_progress_callback(callbacks)
+        datamodule = self._get_geti_datamodule()
+        if hasattr(datamodule, "setup") and callable(datamodule.setup):
+            datamodule.setup("test")
+        dataloader = datamodule.test_dataloader()
+
+        module = self._model.module
+        if hasattr(module, "eval") and callable(module.eval):
+            module.eval()
+
+        label_info = self._model.label_info
+        if label_info is None:
+            label_info = datamodule.label_info
+
+        metric_factory: Callable[..., Any] | None = cast("Callable[..., Any]", metric) if metric is not None else None
+        if metric_factory is None:
+            try:
+                from getitune.metrics.anomaly import AnomalyDetectionMetricCallable
+            except ImportError as exc:
+                msg = (
+                    "AnomalyDetectionMetricCallable is required to evaluate native anomaly models "
+                    "when no metric callable is provided."
+                )
+                raise RuntimeError(msg) from exc
+            metric_factory = cast("Callable[..., Any]", AnomalyDetectionMetricCallable)
+        metric_obj = metric_factory(label_info)
+        if hasattr(metric_obj, "to") and callable(metric_obj.to):
+            metric_obj = metric_obj.to(self._device)
+
+        thresholds = self._model.extract_thresholds(module)
+        total_batches = self._dataloader_length(dataloader)
+        iter_times: list[float] = []
+        batch_start = time.perf_counter()
+
+        for batch_index, batch in enumerate(dataloader):
+            images = self._batch_images_to_tensor(batch).to(self._device)
+            output = self._compute_model_output(module, images)
+            batch_size = int(images.shape[0])
+            raw_scores = self._extract_scores(output, batch_size)
+            probs = self._anomaly_probability(raw_scores, thresholds).to(self._device)
+            targets = self._batch_targets(batch, probs.device)
+            target_masks = self._batch_target_masks(batch, batch_size, probs.device)
+            pred_masks = self._batch_pred_masks(output, batch_size, thresholds, target_masks, probs.device)
+            metric_obj.update(preds=probs, target=targets, pred_masks=pred_masks, target_masks=target_masks)
+
+            now = time.perf_counter()
+            iter_times.append(now - batch_start)
+            batch_start = now
+            if progress_fn is not None and total_batches > 0:
+                fraction = min((batch_index + 1) / total_batches, 1.0)
+                progress_fn(min_p + fraction * (max_p - min_p))
+
+        computed = metric_obj.compute()
+        results = self._format_metric_results(computed)
+        results.update(self._summarize_iter_times(iter_times))
+        return results
+
+    @staticmethod
+    def _anomaly_probability(scores: torch.Tensor, thresholds: Mapping[str, float]) -> torch.Tensor:
+        threshold = float(thresholds.get("image_threshold", 0.5))
+        scale = float(thresholds.get("normalization_scale", 1.0))
+        if not math.isfinite(scale) or scale <= 0:
+            scale = 1.0
+        return torch.clamp((scores - (threshold - scale / 2.0)) / scale, 0.0, 1.0)
+
+    def _compute_model_output(self, module: object, images: torch.Tensor) -> object:
+        with torch.no_grad():
+            pre_processor = getattr(module, "pre_processor", None)
+            processed = pre_processor(images) if callable(pre_processor) else images
+            if not isinstance(processed, torch.Tensor):
+                processed = torch.as_tensor(processed, device=images.device)
+            inner_model = getattr(module, "model", None)
+            return inner_model(processed) if callable(inner_model) else cast("Any", module)(processed)
+
+    @staticmethod
+    def _get_output_field(output: object, name: str) -> object | None:
+        if isinstance(output, Mapping):
+            return output.get(name)
+        return getattr(output, name, None)
+
+    @classmethod
+    def _extract_batch_map(cls, value: object, batch_size: int) -> torch.Tensor | None:
+        if value is None:
+            return None
+        tensor: torch.Tensor
+        if isinstance(value, (list, tuple)):
+            try:
+                tensor = torch.stack([torch.as_tensor(cast("Any", item)).detach().float() for item in value])
+            except (RuntimeError, TypeError, ValueError):
+                return None
+        else:
+            tensor = torch.as_tensor(cast("Any", value)).detach().float()
+        if tensor.ndim <= 1:
+            return None
+        if tensor.ndim == 2:
+            result = tensor.unsqueeze(0)
+            return result if batch_size == 1 else result.expand(batch_size, *tensor.shape)
+        if tensor.ndim == 3:
+            if tensor.shape[0] == batch_size:
+                result = tensor
+            elif tensor.shape[0] == 1:
+                result = tensor.expand(batch_size, *tensor.shape[1:])
+            elif tensor.shape[1] == batch_size:
+                result = tensor.permute(1, 0, 2)
+            else:
+                result = tensor[:batch_size]
+            return result
+        if tensor.shape[0] == batch_size:
+            result = tensor.reshape(batch_size, -1, *tensor.shape[-2:]).amax(dim=1)
+        elif tensor.shape[1] == batch_size:
+            permuted = tensor.permute(1, 0, *range(2, tensor.ndim))
+            result = permuted.reshape(batch_size, -1, *permuted.shape[-2:]).amax(dim=1)
+        elif batch_size == 1:
+            result = tensor.reshape(1, -1, *tensor.shape[-2:]).amax(dim=1)
+        else:
+            result = tensor.reshape(tensor.shape[0], -1, *tensor.shape[-2:]).amax(dim=1)
+        return result
+
+    @classmethod
+    def _batch_pred_masks(
+        cls,
+        output: object,
+        batch_size: int,
+        thresholds: Mapping[str, float],
+        target_masks: list[torch.Tensor] | None,
+        device: torch.device,
+    ) -> list[torch.Tensor] | None:
+        mask_tensor = cls._extract_batch_map(cls._get_output_field(output, "pred_mask"), batch_size)
+        if mask_tensor is not None:
+            binary = mask_tensor > 0
+        else:
+            anomaly_map = cls._extract_batch_map(cls._get_output_field(output, "anomaly_map"), batch_size)
+            if anomaly_map is None and isinstance(output, torch.Tensor):
+                anomaly_map = cls._extract_batch_map(output, batch_size)
+            if anomaly_map is None:
+                return None
+            pixel_threshold = float(thresholds.get("pixel_threshold", thresholds.get("image_threshold", 0.5)))
+            pixel_min = float(thresholds.get("pixel_min", 0.0))
+            pixel_max = float(
+                thresholds.get("pixel_max", pixel_min + float(thresholds.get("normalization_scale", 1.0)))
+            )
+            pixel_scale = pixel_max - pixel_min
+            if not math.isfinite(pixel_scale) or pixel_scale <= 0:
+                pixel_scale = float(thresholds.get("normalization_scale", 1.0))
+            if not math.isfinite(pixel_scale) or pixel_scale <= 0:
+                pixel_scale = 1.0
+            normalized = torch.clamp((anomaly_map - (pixel_threshold - pixel_scale / 2.0)) / pixel_scale, 0.0, 1.0)
+            binary = normalized >= 0.5
+
+        masks: list[torch.Tensor] = []
+        for index in range(binary.shape[0]):
+            mask = binary[index]
+            while mask.ndim > 2:
+                mask = mask.any(dim=0) if mask.shape[0] > 1 else mask[0]
+            if target_masks is not None and index < len(target_masks):
+                target_shape = tuple(int(size) for size in target_masks[index].shape[-2:])
+                if tuple(mask.shape) != target_shape:
+                    resized = torch.nn.functional.interpolate(
+                        mask.float()[None, None],
+                        size=target_shape,
+                        mode="nearest",
+                    )[0, 0]
+                    mask = resized >= 0.5
+            masks.append(mask.to(device=device, dtype=torch.bool))
+        while masks and len(masks) < batch_size:
+            masks.append(torch.zeros_like(masks[0]))
+        return masks or None
+
+    @staticmethod
+    def _batch_mask_items(raw_masks: object, batch_size: int) -> list[object]:
+        if raw_masks is None:
+            return []
+        if isinstance(raw_masks, (list, tuple)):
+            return list(raw_masks)
+        if not isinstance(raw_masks, torch.Tensor):
+            return [raw_masks]
+        tensor = raw_masks.detach()
+        if tensor.ndim == 2:
+            return [tensor]
+        if tensor.ndim == 3:
+            if tensor.shape[0] == batch_size:
+                items: list[object] = list(tensor)
+            elif batch_size == 1:
+                items = [tensor[0]]
+            elif tensor.shape[1] == batch_size:
+                items = list(tensor.permute(1, 0, 2))
+            else:
+                items = [tensor]
+            return items
+        if tensor.ndim >= 4:
+            if tensor.shape[0] == batch_size:
+                return list(tensor)
+            if tensor.shape[1] == batch_size:
+                return list(tensor.permute(1, 0, *range(2, tensor.ndim)))
+        return list(tensor)
+
+    def _batch_target_masks(self, batch: object, batch_size: int, device: torch.device) -> list[torch.Tensor] | None:
+        raw_masks = getattr(batch, "masks", None)
+        if raw_masks is None and isinstance(batch, Mapping):
+            raw_masks = batch.get("masks")
+        if raw_masks is None:
+            return None
+        items = self._batch_mask_items(raw_masks, batch_size)
+        if not items:
+            return None
+        masks: list[torch.Tensor] = []
+        for item in items:
+            mask = torch.as_tensor(cast("Any", item)).detach()
+            while mask.ndim > 2:
+                if mask.shape[0] == 1:
+                    mask = mask[0]
+                elif mask.dtype == torch.bool:
+                    mask = mask.any(dim=0)
+                else:
+                    mask = mask.amax(dim=0)
+            if mask.ndim != 2:
+                continue
+            masks.append(mask.to(device=device))
+        if not masks:
+            return None
+        while len(masks) < batch_size:
+            masks.append(torch.zeros_like(masks[0]))
+        return masks[:batch_size]
+
+    @staticmethod
+    def _resize_mask_to_shape(mask: torch.Tensor, shape: tuple[int, int]) -> torch.Tensor:
+        height, width = int(shape[0]), int(shape[1])
+        if tuple(mask.shape) == (height, width):
+            return mask
+        resized = torch.nn.functional.interpolate(
+            mask.float()[None, None],
+            size=(height, width),
+            mode="nearest",
+        )[0, 0]
+        return resized >= 0.5
+
+    def _predict_anomaly_from_datamodule(self, module: object) -> list[Prediction]:
+        datamodule = self._get_geti_datamodule()
+        if hasattr(datamodule, "setup") and callable(datamodule.setup):
+            datamodule.setup("predict")
+        dataloader = datamodule.predict_dataloader()
+        thresholds = self._model.extract_thresholds(module)
+        predictions: list[Prediction] = []
+        for batch in dataloader:
+            images = self._batch_images_to_tensor(batch)
+            output = self._compute_model_output(module, images.to(self._device))
+            batch_size = int(images.shape[0])
+            raw_scores = self._extract_scores(output, batch_size)
+            probs = self._anomaly_probability(raw_scores, thresholds).to(self._device)
+            pred_masks = self._batch_pred_masks(output, batch_size, thresholds, None, probs.device)
+            imgs_info = cast("Sequence[ImageInfo | None] | None", getattr(batch, "imgs_info", None))
+            for idx in range(batch_size):
+                image = images[idx].detach().cpu()
+                img_info = imgs_info[idx] if imgs_info is not None and idx < len(imgs_info) else None
+                if img_info is None:
+                    _, height, width = image.shape
+                    img_info = ImageInfo(img_idx=idx, img_shape=(height, width), ori_shape=(height, width))
+                target_shape_raw = img_info.ori_shape or img_info.img_shape or (image.shape[-2], image.shape[-1])
+                target_shape = (int(target_shape_raw[0]), int(target_shape_raw[1]))
+                if pred_masks is not None:
+                    mask = pred_masks[idx].detach().cpu()
+                else:
+                    mask = torch.zeros(target_shape, dtype=torch.bool)
+                mask = self._resize_mask_to_shape(mask, target_shape)
+                anomaly_probability = float(probs[idx].detach().cpu().item())
+                label = torch.tensor([1 if anomaly_probability >= 0.5 else 0], dtype=torch.long)
+                scores = torch.tensor([anomaly_probability], dtype=torch.float32)
+                predictions.append(
+                    Prediction(
+                        image=tv_tensors.Image(image),
+                        img_info=img_info,
+                        label=label,
+                        scores=scores,
+                        masks=tv_tensors.Mask(mask.to(dtype=torch.uint8)),
+                    )
+                )
+        return predictions
+
+    def _predict_anomaly_from_source(self, module: object, source: Path, **kwargs) -> list[Prediction]:
+        if not source.exists():
+            msg = f"Prediction source not found: {source}"
+            raise FileNotFoundError(msg)
+
+        if source.is_dir():
+            extensions = {".jpg", ".jpeg", ".png", ".bmp", ".tif", ".tiff", ".webp"}
+            files = sorted(path for path in source.rglob("*") if path.is_file() and path.suffix.lower() in extensions)
+            if not files:
+                msg = f"No supported image files found in prediction source directory: {source}"
+                raise ValueError(msg)
+        elif source.is_file():
+            files = [source]
+        else:
+            msg = f"Unsupported prediction source: {source}"
+            raise ValueError(msg)
+
+        import numpy as np
+        from PIL import Image
+
+        batch_size = int(kwargs.get("batch", 16) or 16)
+        thresholds = self._model.extract_thresholds(module)
+        predictions: list[Prediction] = []
+        for start in range(0, len(files), batch_size):
+            chunk = files[start : start + batch_size]
+            tensors: list[torch.Tensor] = []
+            shapes: list[tuple[int, int]] = []
+            for path in chunk:
+                with Image.open(path) as img:
+                    array = np.asarray(img.convert("RGB"))
+                height, width = array.shape[:2]
+                shapes.append((height, width))
+                tensors.append(torch.from_numpy(array.copy()).permute(2, 0, 1).float() / 255.0)
+            images = torch.stack(tensors)
+            output = self._compute_model_output(module, images.to(self._device))
+            chunk_size = int(images.shape[0])
+            raw_scores = self._extract_scores(output, chunk_size)
+            probs = self._anomaly_probability(raw_scores, thresholds).to(self._device)
+            pred_masks = self._batch_pred_masks(output, chunk_size, thresholds, None, probs.device)
+            for offset, shape in enumerate(shapes):
+                idx = start + offset
+                image = images[offset].detach().cpu()
+                if pred_masks is not None:
+                    mask = pred_masks[offset].detach().cpu()
+                else:
+                    mask = torch.zeros(shape, dtype=torch.bool)
+                mask = self._resize_mask_to_shape(mask, shape)
+                anomaly_probability = float(probs[offset].detach().cpu().item())
+                label = torch.tensor([1 if anomaly_probability >= 0.5 else 0], dtype=torch.long)
+                scores = torch.tensor([anomaly_probability], dtype=torch.float32)
+                img_info = ImageInfo(img_idx=idx, img_shape=shape, ori_shape=shape)
+                predictions.append(
+                    Prediction(
+                        image=tv_tensors.Image(image),
+                        img_info=img_info,
+                        label=label,
+                        scores=scores,
+                        masks=tv_tensors.Mask(mask.to(dtype=torch.uint8)),
+                    )
+                )
+        return predictions
+
     # ── Inference helpers ─────────────────────────────────────────────────
 
     def _predict_from_datamodule(self, module: object) -> list[Prediction]:
@@ -778,13 +1167,7 @@ class AnomalibEngine(Engine):
 
     def _compute_raw_scores(self, module: object, images: torch.Tensor) -> torch.Tensor:
         batch_size = int(images.shape[0])
-        with torch.no_grad():
-            pre_processor = getattr(module, "pre_processor", None)
-            processed = pre_processor(images) if callable(pre_processor) else images
-            if not isinstance(processed, torch.Tensor):
-                processed = torch.as_tensor(processed, device=images.device)
-            inner_model = getattr(module, "model", None)
-            output = inner_model(processed) if callable(inner_model) else cast("Any", module)(processed)
+        output = self._compute_model_output(module, images)
         return self._extract_scores(output, batch_size)
 
     def _extract_scores(self, output: object, batch_size: int) -> torch.Tensor:
@@ -984,4 +1367,4 @@ class AnomalibEngine(Engine):
         return formatted
 
 
-__all__ = ["AnomalibClassificationModel", "AnomalibEngine"]
+__all__ = ["AnomalibAnomalyDetectionModel", "AnomalibClassificationModel", "AnomalibEngine"]
