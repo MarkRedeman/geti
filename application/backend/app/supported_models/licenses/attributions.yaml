@@ -19,6 +19,14 @@
 # MIT
 # ---------------------------------------------------------------------------------------------------------------
 
+- name: LibreYOLO
+  models:
+    - object-detection-libreyolo9-*
+  creators: LibreYOLO contributors
+  copyright: Copyright (c) LibreYOLO contributors
+  source: https://github.com/LibreYOLO/libreyolo
+
+
 - name: RepVGG
   models:
     - image-classification-timm-repvgg_*.rvgg_in1k

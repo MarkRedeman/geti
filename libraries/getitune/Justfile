@@ -22,9 +22,9 @@ venv device="cpu": _ensure_uv
     # existing environment changes accelerator, reinstall XPU Triton last so
     # uninstalling CUDA Triton cannot remove files owned by triton-xpu.
     if [ "{{ device }}" = "xpu" ]; then \
-        uv sync --frozen --extra xpu --extra ultralytics --reinstall-package triton-xpu; \
+        uv sync --frozen --extra xpu --extra ultralytics --extra libreyolo --reinstall-package triton-xpu; \
     else \
-        uv sync --frozen --extra {{ device }} --extra ultralytics; \
+        uv sync --frozen --extra {{ device }} --extra ultralytics --extra libreyolo; \
     fi
 
 # Create a virtual environment including benchmark-dataset dependencies (e.g. kagglehub).
@@ -36,9 +36,9 @@ venv-benchmark device="cpu": _ensure_uv
     # existing environment changes accelerator, reinstall XPU Triton last so
     # uninstalling CUDA Triton cannot remove files owned by triton-xpu.
     if [ "{{ device }}" = "xpu" ]; then \
-        uv sync --frozen --extra xpu --extra ultralytics --extra benchmark --reinstall-package triton-xpu; \
+        uv sync --frozen --extra xpu --extra ultralytics --extra libreyolo --extra benchmark --reinstall-package triton-xpu; \
     else \
-        uv sync --frozen --extra {{ device }} --extra ultralytics --extra benchmark; \
+        uv sync --frozen --extra {{ device }} --extra ultralytics --extra libreyolo --extra benchmark; \
     fi
 
 # Generate or update the uv lock file
@@ -91,6 +91,10 @@ test-unit-models *ARGS: _ensure_uv
 # Run ultralytics backend
 test-unit-ultralytics *ARGS: _ensure_uv
     uv run pytest ./tests/unit/backend/ultralytics -v {{ ARGS }}
+
+# Run libreyolo backend
+test-unit-libreyolo *ARGS: _ensure_uv
+    uv run pytest ./tests/unit/backend/libreyolo -v {{ ARGS }}
 
 # Run huggingface backend
 test-unit-huggingface *ARGS: _ensure_uv

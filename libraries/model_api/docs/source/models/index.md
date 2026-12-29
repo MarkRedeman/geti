@@ -66,6 +66,13 @@
 [todo]
 :::
 
+:::{grid-item-card} LibreYOLO
+:link: ./libreyolo
+:link-type: doc
+
+[todo]
+:::
+
 :::{grid-item-card} Model
 :link: ./model
 :link-type: doc

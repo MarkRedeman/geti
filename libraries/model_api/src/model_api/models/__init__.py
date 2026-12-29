@@ -10,6 +10,12 @@ from .detection_model import DetectionModel
 from .image_model import ImageModel
 from .instance_segmentation import DETRInstanceSegmentation, InstanceSegmentationModel, MaskRCNNModel
 from .keypoint_detection import KeypointDetectionModel, TopDownKeypointDetectionPipeline
+from .libreyolo import (
+    LibreYOLOClassification,
+    LibreYOLODetection,
+    LibreYOLOInstanceSegmentation,
+    LibreYOLOSemanticSegmentation,
+)
 from .model import Model
 from .result import (
     AnomalyResult,
@@ -77,6 +83,10 @@ __all__ = [
     "InstanceSegmentationModel",
     "InstanceSegmentationResult",
     "KeypointDetectionModel",
+    "LibreYOLOClassification",
+    "LibreYOLODetection",
+    "LibreYOLOInstanceSegmentation",
+    "LibreYOLOSemanticSegmentation",
     "Label",
     "MaskRCNNModel",
     "Model",

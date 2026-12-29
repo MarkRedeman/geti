@@ -1,0 +1,66 @@
+id: instance-segmentation-libreyolo26-l
+name: LibreYOLO26-L-SEG
+license:
+  name: Apache 2.0
+  url: https://www.apache.org/licenses/LICENSE-2.0
+pretrained_weights:
+  source: direct_link
+  url: https://huggingface.co/LibreYOLO/LibreYOLO26l-seg/resolve/main/LibreYOLO26l-seg.pt
+  sha_sum: 0e8d1685bd43c9c431da8e688188f8ede2a45f83184c1e33f65f9500bbc03b57
+description: LibreYOLO26-L-SEG is the large LibreYOLO26 instance segmentation model,
+  segmenting objects and outputting bounding boxes.
+stats:
+  gigaflops: 106.1
+  trainable_parameters: 33.13
+  benchmark_metrics:
+    coco_map_50_95: 47.99
+capabilities:
+  tiling: false
+  xai: false
+hyperparameters:
+  training:
+    learning_rate: 0.0004
+    weight_decay: 0.05
+    max_epochs: 100
+    early_stopping:
+      enable: false
+    batch_size: 16
+    input_size_width: 640
+    input_size_height: 640
+    allowed_values_input_size:
+    - 640
+    scheduler:
+      type: cosine_annealing
+      warmup:
+        enable: true
+        epochs: 3
+    gradient_clip:
+      enable: true
+      max_grad_norm: 10.0
+    gradient_accumulation:
+      enable: false
+  dataset_preparation:
+    evaluation:
+      metric: dice
+    augmentation:
+      mosaic:
+        enable: true
+        probability: 0.8
+        scale: 0.5
+        translate: 0.1
+      mixup:
+        enable: false
+        probability: 0.0
+        alpha: 1.5
+      color_jitter:
+        enable: true
+        probability: 1.0
+      random_horizontal_flip:
+        enable: true
+        probability: 0.5
+      tiling:
+        enable: false
+        enable_adaptive_tiling: true
+        tile_size: 400
+        tile_overlap: 0.2
+        min_object_ratio_thr: 0.5

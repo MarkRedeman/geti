@@ -85,14 +85,18 @@ class Model:
         ) and self.__model__ not in {
             "Classification",
             "DETRInstSeg",
+            "LibreYOLOClassification",
+            "LibreYOLODetection",
+            "LibreYOLOInstanceSegmentation",
+            "LibreYOLOSemanticSegmentation",
             "MaskRCNN",
             "SSD",
             "Segmentation",
             "YOLODETR",
         }:
             self.raise_error(
-                "ONNXRuntimeAdapter is only supported for Classification, DETRInstSeg, MaskRCNN, SSD,"
-                " Segmentation, and YOLODETR wrappers",
+                "ONNXRuntimeAdapter is only supported for Classification, DETRInstSeg, LibreYOLO, MaskRCNN, "
+                "SSD, Segmentation, and YOLODETR wrappers",
             )
 
         self.inputs = self.inference_adapter.get_input_layers()

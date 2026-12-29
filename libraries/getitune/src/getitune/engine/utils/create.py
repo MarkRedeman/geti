@@ -45,6 +45,12 @@ def backend_engines() -> dict[str, type[Engine]]:
         engines["ultralytics"] = UltralyticsEngine
     except ImportError:
         pass
+    try:
+        from getitune.backend.libreyolo.engine import LibreYOLOEngine
+
+        engines["libreyolo"] = LibreYOLOEngine
+    except ImportError:
+        pass
     return engines
 
 

@@ -1,0 +1,70 @@
+backend: libreyolo
+task: MULTI_CLASS_CLS
+
+model:
+  class_path: getitune.backend.libreyolo.models.classification.LibreYOLOClassificationModel
+  init_args:
+    model_name: LibreYOLO26m-cls.pt
+    pretrained: true
+    imgsz: 224
+
+engine:
+  device: auto
+
+training:
+  epochs: 50
+  batch: 64
+  optimizer: adamw
+  lr0: 0.0005
+  weight_decay: 0.05
+  warmup_epochs: 2.0
+  patience: 0
+
+export:
+  format: OPENVINO
+  precision: FP32
+
+data: ../../_base_/data/classification.yaml
+
+overrides:
+  data:
+    input_size:
+      - 224
+      - 224
+    train_subset:
+      batch_size: 64
+      augmentations_cpu:
+        - class_path: torchvision.transforms.v2.RandomResizedCrop
+          init_args:
+            size: $(input_size)
+            scale:
+              - 0.5
+              - 1.0
+            ratio:
+              - 0.75
+              - 1.34
+        - class_path: torchvision.transforms.v2.RandomHorizontalFlip
+          init_args:
+            p: 0.5
+      augmentations_gpu: []
+      sampler:
+        class_path: torch.utils.data.RandomSampler
+        init_args: null
+    val_subset:
+      batch_size: 64
+      augmentations_cpu:
+        - class_path: torchvision.transforms.v2.Resize
+          init_args:
+            size: $(input_size)
+      augmentations_gpu: []
+      sampler:
+        class_path: torch.utils.data.SequentialSampler
+    test_subset:
+      batch_size: 64
+      augmentations_cpu:
+        - class_path: torchvision.transforms.v2.Resize
+          init_args:
+            size: $(input_size)
+      augmentations_gpu: []
+      sampler:
+        class_path: torch.utils.data.SequentialSampler
