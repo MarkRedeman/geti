@@ -10,6 +10,7 @@ import { useFilteredDatasetMedia } from 'hooks/use-filtered-dataset-media.hook';
 import { useProjectIdentifier } from 'hooks/use-project-identifier.hook';
 
 import type { AnnotatorMode } from '../../../modules/annotator/annotator-mode';
+import { AnomalyOverlayProvider } from '../../../modules/annotator/anomaly-overlay-provider.component';
 import {
     getMediaPredictionsQueryKeyPrefix,
     useMediaPredictions,
@@ -27,7 +28,12 @@ import { useAnnotationsQuery } from '../../../modules/annotator/shell/api/use-an
 import { getInitialAnnotations, useAnnotatorMode } from '../../../modules/annotator/shell/utils';
 import { ToolProvider } from '../../../modules/annotator/tool-provider.component';
 import { SEGMENT_ANYTHING_ENCODING_QUERY_KEY_PREFIX } from '../../../modules/annotator/tools/segment-anything-tool/use-segment-anything.hook';
-import { getMediaItemPredictionPlaneRange, getMediaItemPredictionRange } from '../../../shared/media-item-utils';
+import {
+    getMediaItemPredictionPlaneRange,
+    getMediaItemPredictionRange,
+    isOmePlane,
+    isVideoFrame,
+} from '../../../shared/media-item-utils';
 import { useSelectDatasetItem } from '../gallery/hooks/use-select-dataset-item.hook';
 import { AnnotatorContainer } from './annotator.component';
 import { SIDEBAR_WIDTH } from './constants';
@@ -150,27 +156,49 @@ const MediaPreviewContent = ({
         [predictionsData]
     );
 
+    const anomalyOverlay = useMemo(() => {
+        const matchingPrediction = predictionsData?.find((predictionData) => {
+            if (predictionData.media.id !== mediaItem.id) {
+                return false;
+            }
+            if (isVideoFrame(mediaItem)) {
+                return predictionData.media.frame_index === mediaItem.frame_number;
+            }
+            if (isOmePlane(mediaItem)) {
+                return (
+                    predictionData.media.z_index === mediaItem.z_index &&
+                    predictionData.media.t_index === mediaItem.t_index
+                );
+            }
+            return true;
+        });
+
+        return matchingPrediction?.overlay ?? null;
+    }, [predictionsData, mediaItem]);
+
     const [mode, setMode] = useAnnotatorMode();
 
     return (
         <ToolProvider>
-            <AnnotatorProviders
-                initialAnnotationsDTO={initialAnnotations}
-                initialPredictionsDTO={initialPredictions}
-                mode={mode}
-            >
-                <MediaPreviewPanels
+            <AnomalyOverlayProvider overlay={anomalyOverlay}>
+                <AnnotatorProviders
+                    initialAnnotationsDTO={initialAnnotations}
+                    initialPredictionsDTO={initialPredictions}
                     mode={mode}
-                    changeAnnotatorMode={setMode}
-                    items={items}
-                    onClose={onClose}
-                    onSelectedMediaItem={onSelectedMediaItem}
-                    isFetchingNextPage={isFetchingNextPage}
-                    fetchNextPage={fetchNextPage}
-                    isCurrentMediaReviewed={isCurrentMediaReviewed}
-                    subset={subset}
-                />
-            </AnnotatorProviders>
+                >
+                    <MediaPreviewPanels
+                        mode={mode}
+                        changeAnnotatorMode={setMode}
+                        items={items}
+                        onClose={onClose}
+                        onSelectedMediaItem={onSelectedMediaItem}
+                        isFetchingNextPage={isFetchingNextPage}
+                        fetchNextPage={fetchNextPage}
+                        isCurrentMediaReviewed={isCurrentMediaReviewed}
+                        subset={subset}
+                    />
+                </AnnotatorProviders>
+            </AnomalyOverlayProvider>
         </ToolProvider>
     );
 };

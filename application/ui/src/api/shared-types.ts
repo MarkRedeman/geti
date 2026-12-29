@@ -112,6 +112,7 @@ export type AnnotatedVideoFrame = components['schemas']['AnnotatedVideoFrame'];
 export type VideoFramePrediction = {
     media: components['schemas']['BatchInferenceMedia'];
     prediction: components['schemas']['DatasetItemAnnotation'][];
+    overlay?: string | null;
 };
 
 export type PredictionVideoRangePayload = components['schemas']['VideoRange'];

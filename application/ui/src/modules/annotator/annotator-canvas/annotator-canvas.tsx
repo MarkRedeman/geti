@@ -12,6 +12,7 @@ import { Annotations } from '../annotations/annotations.component';
 import { VideoAnnotations, VideoPredictions } from '../annotations/video-annotations.component';
 import type { AnnotatorMode } from '../annotator-mode';
 import { useAnnotator } from '../annotator-provider.component';
+import { useAnomalyOverlay } from '../anomaly-overlay-provider.component';
 import { useCopyPasteAnnotations } from '../copy-paste/use-copy-paste-annotations.hook';
 import { useIsAnnotatorSceneBusy } from '../hooks/use-is-annotator-scene-busy';
 import { useSelectedAnnotations } from '../select-annotation-provider.component';
@@ -26,6 +27,7 @@ import {
 } from '../video-player/api/use-video-frames-predictions';
 import { getVideoFrameRangeIndexes } from '../video-player/api/utils';
 import { useVideoPlayer, useVideoPlayerContext } from '../video-player/video-player-provider.component';
+import { AnomalyHeatmapOverlay } from './anomaly-heatmap-overlay.component';
 import { MediaCanvas } from './media-canvas';
 import { useSelectNextAnnotation } from './use-select-next-annotation.hook';
 
@@ -264,6 +266,7 @@ export const AnnotatorCanvas = ({
     const isSceneBusy = useIsAnnotatorSceneBusy();
     const { canvasRef } = useAnnotator();
     const { isSingleEditableSelection } = useEditableAnnotationState();
+    const anomalyOverlay = useAnomalyOverlay();
 
     const areToolsDisabled = isSceneBusy || isReadOnly;
     const canEditSelectedAnnotation = !areToolsDisabled && isSingleEditableSelection;
@@ -281,6 +284,9 @@ export const AnnotatorCanvas = ({
             className={isReadOnly ? classes.readOnlyCanvas : undefined}
             isLoadingOverlay={isLoadingPredictions}
         >
+            {mode === 'prediction' && anomalyOverlay !== null && (
+                <AnomalyHeatmapOverlay src={anomalyOverlay} width={mediaItem.width} height={mediaItem.height} />
+            )}
             <MediaAnnotations mediaItem={mediaItem} mode={mode} />
 
             <div

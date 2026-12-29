@@ -5,7 +5,12 @@ import { ConfidenceThreshold } from '@/components/confidence-threshold/confidenc
 
 import { usePredictionSetup } from '../../../../../modules/annotator/predictions-setup-provider.component';
 
-export const PredictionConfidenceThreshold = () => {
+type PredictionConfidenceThresholdProps = {
+    maxWidth?: string;
+    width?: string;
+};
+
+export const PredictionConfidenceThreshold = ({ maxWidth, width }: PredictionConfidenceThresholdProps) => {
     const { selectedModel, confidenceThreshold, changeConfidenceThreshold } = usePredictionSetup();
 
     const defaultValue = selectedModel?.optimalConfidenceThreshold ?? null;
@@ -20,6 +25,8 @@ export const PredictionConfidenceThreshold = () => {
             value={confidenceThreshold}
             defaultValue={defaultValue}
             onChange={changeConfidenceThreshold}
+            maxWidth={maxWidth}
+            width={width}
         />
     );
 };

@@ -48,7 +48,13 @@ import { PredictionButtons } from './predictions-buttons.component';
 
 import classes from './secondary-toolbar.module.scss';
 
-const PredictionActions = ({ isDisabled }: { isDisabled: boolean }) => {
+const PredictionActions = ({
+    isDisabled,
+    showConfidenceThreshold = true,
+}: {
+    isDisabled: boolean;
+    showConfidenceThreshold?: boolean;
+}) => {
     const { t } = useTranslation();
 
     return (
@@ -68,7 +74,7 @@ const PredictionActions = ({ isDisabled }: { isDisabled: boolean }) => {
                     <Flex gap={'size-300'} direction={'column'}>
                         <PredictionModelSelector isDisabled={isDisabled} />
                         <PredictionInferenceDevices isDisabled={isDisabled} />
-                        <PredictionConfidenceThreshold />
+                        {showConfidenceThreshold && <PredictionConfidenceThreshold />}
                     </Flex>
                 </Content>
             </Dialog>
@@ -162,7 +168,17 @@ export const SecondaryToolbar = ({
                         />
                     </Toolbar.Section>
 
-                    {showPredictionActions && <PredictionActions isDisabled={isLoadingPredictions || isPlaying} />}
+                    {showPredictionActions && (
+                        <PredictionActions
+                            isDisabled={isLoadingPredictions || isPlaying}
+                            showConfidenceThreshold={!isAnomalyDetection}
+                        />
+                    )}
+                    {showPredictionActions && isAnomalyDetection && (
+                        <Toolbar.Section>
+                            <PredictionConfidenceThreshold width={'260px'} maxWidth={'260px'} />
+                        </Toolbar.Section>
+                    )}
                 </Flex>
             </Toolbar.Container>
             {isAnnotationMode && (

@@ -274,8 +274,11 @@ and EfficientAd. Projects train on normal images; validation and test subsets sh
 anomalous images. PaDiM and PatchCore are one-class models fitted on normal images only, and EfficientAd trains on
 normal images, so anomalous images in the training subset are not used. Inference returns an image-level anomaly
 score and label, plus a pixel-level anomaly map and mask for defect localization. Evaluation reports image-level and
-pixel-level metrics (AUROC and F1). Anomalib models do not support XAI or tiling, and use timm-pretrained backbones
-loaded by the training library rather than application-managed pretrained checkpoint downloads.
+pixel-level metrics (AUROC and F1). When viewing predictions on dataset media, the annotator overlays a colorized
+anomaly heatmap on the image and exposes the decision threshold in the toolbar; changing the threshold updates the
+anomaly label and highlighted defect regions live. Anomalib models do not support XAI or tiling, and use
+timm-pretrained backbones loaded by the training library rather than application-managed pretrained checkpoint
+downloads.
 
 The same Anomalib implementations are also available as a binary image-level classification bridge
 (`image-classification-anomalib-*`) for multiclass classification projects with two exclusive labels, for example
